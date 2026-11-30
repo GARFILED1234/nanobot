@@ -29,6 +29,7 @@ from nanobot.events import (
 )
 from nanobot.llm_usage.types import LLMUsage as LLMUsage
 from nanobot.providers.generation import GenerationSettings as GenerationSettings
+from nanobot.providers.capabilities import PlannerOutputCapabilities, PlannerOutputRequest
 from nanobot.utils.helpers import sanitize_surrogates_deep
 
 if TYPE_CHECKING:
@@ -534,6 +535,9 @@ class LLMProvider(ABC):
         """Whether requests may include provider-native context compaction."""
         return False
 
+    def get_planner_output_capabilities(self,model: str | None = None)->PlannerOutputCapabilities:
+        return PlannerOutputCapabilities()
+
     def supports_pre_request_compaction(self, model: str | None = None) -> bool:
         """Whether the provider enforces compaction_input_budget before generation."""
         return False
@@ -991,14 +995,13 @@ class LLMProvider(ABC):
         started_at_ms = time.time_ns() // 1_000_000
         started_at_ns = time.monotonic_ns()
         try:
+            planner_output_request = kwargs.pop("planner_output_request", None)
             provider_context = kwargs.pop("provider_context", None)
-            if isinstance(provider_context, ProviderCallContext):
-                response = await self.chat_with_context(
-                    provider_context=provider_context,
-                    **kwargs,
-                )
-            else:
-                response = await self.chat(**kwargs)
+            response = await self.chat_with_planner_output(
+                planner_output_request=planner_output_request,
+                provider_context=provider_context,
+                **kwargs,
+            )
         except asyncio.CancelledError:
             self._observe_llm_call(
                 LLMResponse(
@@ -1074,6 +1077,35 @@ class LLMProvider(ABC):
         _ = provider_context
         return await self.chat(**kwargs)
 
+    async def chat_with_planner_output(
+        self,
+        *,
+        planner_output_request: PlannerOutputRequest | None = None,
+        provider_context: ProviderCallContext | None = None,
+        **kwargs: Any,
+    ) -> LLMResponse:
+        if isinstance(provider_context, ProviderCallContext):
+            return await self.chat_with_context(
+                provider_context=provider_context,
+                **kwargs,
+            )
+        return await self.chat(**kwargs)
+
+
+    async def chat_stream_with_planner_output(
+        self,
+        *,
+        planner_output_request: PlannerOutputRequest | None = None,
+        provider_context: ProviderCallContext | None = None,
+        **kwargs: Any,
+    ) -> LLMResponse:
+        if isinstance(provider_context, ProviderCallContext):
+            return await self.chat_stream_with_context(
+                provider_context=provider_context,
+                **kwargs,
+            )
+        return await self.chat_stream(**kwargs)
+
     async def chat_stream_with_context(
         self,
         *,
@@ -1136,14 +1168,13 @@ class LLMProvider(ABC):
             return response
 
         try:
+            planner_output_request = kwargs.pop("planner_output_request", None)
             provider_context = kwargs.pop("provider_context", None)
-            if isinstance(provider_context, ProviderCallContext):
-                response = await self.chat_stream_with_context(
-                    provider_context=provider_context,
-                    **kwargs,
-                )
-            else:
-                response = await self.chat_stream(**kwargs)
+            response = await self.chat_stream_with_planner_output(
+                planner_output_request=planner_output_request,
+                provider_context=provider_context,
+                **kwargs,
+            )
         except asyncio.CancelledError:
             self._observe_llm_call(
                 LLMResponse(
@@ -1183,6 +1214,7 @@ class LLMProvider(ABC):
         retry_mode: str = "standard",
         on_retry_wait: RetryEventCallback | None = None,
         provider_context: ProviderCallContext | None = None,
+        planner_output_request: PlannerOutputRequest | None = None,
         on_retry_exhausted: RetryEventCallback | None = None,
         on_retry_status: RetryStatusCallback | None = None,
     ) -> LLMResponse:
@@ -1217,6 +1249,8 @@ class LLMProvider(ABC):
             on_thinking_delta=on_thinking_delta,
             on_tool_call_delta=on_tool_call_delta,
         )
+        if planner_output_request is not None:
+            kw["planner_output_request"] = planner_output_request
         if provider_context is not None:
             kw["provider_context"] = provider_context
         if on_stream_recover and getattr(self, "supports_stream_recover_callback", False):
@@ -1248,6 +1282,7 @@ class LLMProvider(ABC):
         retry_mode: str = "standard",
         on_retry_wait: RetryEventCallback | None = None,
         provider_context: ProviderCallContext | None = None,
+        planner_output_request: PlannerOutputRequest | None = None,
         on_retry_exhausted: RetryEventCallback | None = None,
         on_retry_status: RetryStatusCallback | None = None,
     ) -> LLMResponse:
@@ -1272,6 +1307,8 @@ class LLMProvider(ABC):
             max_tokens=max_tokens, temperature=temperature,
             reasoning_effort=reasoning_effort, tool_choice=tool_choice,
         )
+        if planner_output_request is not None:
+            kw["planner_output_request"] = planner_output_request
         if provider_context is not None:
             kw["provider_context"] = provider_context
         on_retry_wait, on_retry_exhausted, on_retry_status = await self._retry_notifications(

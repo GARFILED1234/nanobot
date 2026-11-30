@@ -12,7 +12,6 @@ Every entry writes out all fields so you can copy-paste as a template.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from typing import Any
 
 from pydantic.alias_generators import to_snake
@@ -25,6 +24,12 @@ from nanobot.providers.model_api import hosted_web_search_enabled as hosted_web_
 from nanobot.providers.model_api import is_direct_openai_base as is_direct_openai_base
 from nanobot.providers.model_api import is_hosted_web_search_tool as is_hosted_web_search_tool
 from nanobot.providers.model_api import is_hosted_web_search_type as is_hosted_web_search_type
+
+from dataclasses import dataclass, field
+from nanobot.providers.capabilities import (
+    CapabilityStatus,
+    PlannerOutputCapabilities,
+)
 
 
 @dataclass(frozen=True)
@@ -141,6 +146,27 @@ class ProviderSpec:
     # any extra fields; other providers (DeepSeek) require this key on the
     # wire to keep thinking-mode history intact.
     strip_history_reasoning_content: bool = False
+
+    planner_output_capabilities: PlannerOutputCapabilities = field(
+        default_factory=PlannerOutputCapabilities
+    )
+    planner_output_model_rules: tuple[
+        tuple[str, PlannerOutputCapabilities], ...
+    ] = ()
+
+    def planner_output_capabilities_for(
+        self,
+        model: str,
+    ) -> PlannerOutputCapabilities:
+        """Return planner output capabilities for a model."""
+
+        model_name = model.lower()
+
+        for prefix, capabilities in self.planner_output_model_rules:
+            if model_name.startswith(prefix.lower()):
+                return capabilities
+
+        return self.planner_output_capabilities
 
     @property
     def label(self) -> str:

@@ -42,6 +42,11 @@ from nanobot.providers.model_api import (
     is_hosted_web_search_tool,
 )
 from nanobot.providers.openai_responses import ResponsesBackend, responses_state_matches
+from nanobot.providers.capabilities import (
+    CapabilityStatus,
+    PlannerOutputCapabilities,
+    PlannerOutputRequest,
+)
 
 if TYPE_CHECKING:
     from openai import AsyncOpenAI as AsyncOpenAIType
@@ -541,6 +546,88 @@ class OpenAICompatProvider(LLMProvider):
         self._responses_failures: dict[str, int] = {}
         self._responses_tripped_at: dict[str, float] = {}
 
+    def get_planner_output_capabilities(
+        self,
+        model: str | None = None,
+    ) -> PlannerOutputCapabilities:
+        if self._spec is None:
+            return PlannerOutputCapabilities()
+        model_name = self._request_model_name(
+            model or self.default_model
+        )
+        return self._spec.planner_output_capabilities_for(
+            model_name
+        )
+
+    def _select_planner_output_mode(
+        self,
+        request: PlannerOutputRequest | None,
+        model: str | None = None,
+    ) -> str:
+        """Select the strongest output mode explicitly supported by the model."""
+        if request is None or request.format != "json":
+            return "plain_text"
+        capabilities = self.get_planner_output_capabilities(model)
+        if request.json_schema is not None:
+            if (
+                capabilities.strict_json_schema
+                == CapabilityStatus.SUPPORTED
+            ):
+                return "strict_json_schema"
+            if (
+                capabilities.json_schema
+                == CapabilityStatus.SUPPORTED
+            ):
+                return "json_schema"
+        if capabilities.json_mode == CapabilityStatus.SUPPORTED:
+            return "json_mode"
+        return "plain_text"
+
+    
+    def _build_chat_completions_output_format(
+        self,
+        request: PlannerOutputRequest | None,
+        model: str | None = None,
+    ) -> dict[str, Any] | None:
+        """Build the Chat Completions response_format parameter."""
+        mode = self._select_planner_output_mode(request, model)
+        if mode == "plain_text":
+            return None
+        if mode == "json_mode":
+            return {"type": "json_object"}
+        if request is None or request.json_schema is None:
+            return None
+        return {
+            "type": "json_schema",
+            "json_schema": {
+                "name": "planner_output",
+                "schema": request.json_schema,
+                "strict": mode == "strict_json_schema",
+            },
+        }
+
+
+    def _build_responses_output_format(
+        self,
+        request: PlannerOutputRequest | None,
+        model: str | None = None,
+    ) -> dict[str, Any] | None:
+        """Build the Responses API text.format parameter."""
+        mode = self._select_planner_output_mode(request, model)
+        if mode == "plain_text":
+            return None
+        if mode == "json_mode":
+            return {"type": "json_object"}
+        if request is None or request.json_schema is None:
+            return None
+        return {
+            "type": "json_schema",
+            "name": "planner_output",
+            "schema": request.json_schema,
+            "strict": mode == "strict_json_schema",
+        }
+
+
     def _build_client(self) -> None:
         """Create the OpenAI client using the current module-level AsyncOpenAI."""
         import httpx
@@ -902,6 +989,7 @@ class OpenAICompatProvider(LLMProvider):
         reasoning_effort: str | None,
         tool_choice: str | dict[str, Any] | None,
         extra_headers: dict[str, str] | None = None,
+        planner_output_request: PlannerOutputRequest | None = None,
     ) -> dict[str, Any]:
         model_name = model or self.default_model
         spec = self._spec
@@ -1072,6 +1160,14 @@ class OpenAICompatProvider(LLMProvider):
         if extra_headers:
             kwargs["extra_headers"] = extra_headers
 
+        output_format = self._build_chat_completions_output_format(
+            planner_output_request,
+            model_name,
+        )
+
+        if output_format is not None:
+            kwargs["response_format"] = output_format
+
         return kwargs
 
     def _should_use_responses_api(
@@ -1229,6 +1325,7 @@ class OpenAICompatProvider(LLMProvider):
         reasoning_effort: str | None,
         tool_choice: str | dict[str, Any] | None,
         provider_context: ProviderCallContext | None = None,
+        planner_output_request: PlannerOutputRequest | None = None,
     ) -> dict[str, Any]:
         """Build a Responses API body for direct OpenAI requests."""
         model_name = model or self.default_model
@@ -1312,7 +1409,56 @@ class OpenAICompatProvider(LLMProvider):
                 else:
                     body["include"] = [source_include]
 
+        output_format = self._build_responses_output_format(
+            planner_output_request,
+            model_name,
+        )
+
+        if output_format is not None:
+            text_config = body.get("text")
+            if not isinstance(text_config, dict):
+                text_config = {}
+
+            text_config["format"] = output_format
+            body["text"] = text_config
+
         return body
+
+    async def chat_with_planner_output(
+        self,
+        *,
+        planner_output_request: PlannerOutputRequest | None = None,
+        provider_context: ProviderCallContext | None = None,
+        **kwargs: Any,
+    ) -> LLMResponse:
+        if provider_context is not None:
+            return await self.chat_with_context(
+                provider_context=provider_context,
+                planner_output_request=planner_output_request,
+                **kwargs,
+            )
+        return await self.chat(
+            planner_output_request=planner_output_request,
+            **kwargs,
+        )
+
+    async def chat_stream_with_planner_output(
+        self,
+        *,
+        planner_output_request: PlannerOutputRequest | None = None,
+        provider_context: ProviderCallContext | None = None,
+        **kwargs: Any,
+    ) -> LLMResponse:
+        if provider_context is not None:
+            return await self.chat_stream_with_context(
+                provider_context=provider_context,
+                planner_output_request=planner_output_request,
+                **kwargs,
+            )
+        return await self.chat_stream(
+            planner_output_request=planner_output_request,
+            **kwargs,
+        )
 
     # ------------------------------------------------------------------
     # Response parsing
@@ -1891,6 +2037,7 @@ class OpenAICompatProvider(LLMProvider):
         reasoning_effort: str | None = None,
         tool_choice: str | dict[str, Any] | None = None,
         provider_context: ProviderCallContext | None = None,
+        planner_output_request: PlannerOutputRequest | None = None,
     ) -> LLMResponse:
         client = await self._ensure_client()
         affinity = self._opencode_affinity_headers(provider_context)
@@ -1901,6 +2048,7 @@ class OpenAICompatProvider(LLMProvider):
                         messages, tools, model, max_tokens, temperature,
                         reasoning_effort, tool_choice,
                         provider_context,
+                        planner_output_request=planner_output_request,
                     )
                     result = await self._responses.sdk_request(
                         client, body, provider=self._responses_state_provider(),
@@ -1919,6 +2067,7 @@ class OpenAICompatProvider(LLMProvider):
                 messages, tools, model, max_tokens, temperature,
                 reasoning_effort, tool_choice,
                 extra_headers=affinity,
+                planner_output_request=planner_output_request,
             )
             kwargs = await prepare_inline_images(kwargs)
             chat_raw = cast(
@@ -1942,6 +2091,7 @@ class OpenAICompatProvider(LLMProvider):
         on_thinking_delta: Callable[[str], Awaitable[None]] | None = None,
         on_tool_call_delta: Callable[[dict[str, Any]], Awaitable[None]] | None = None,
         provider_context: ProviderCallContext | None = None,
+        planner_output_request: PlannerOutputRequest | None = None,
     ) -> LLMResponse:
         client = await self._ensure_client()
         idle_timeout_s = resolve_stream_idle_timeout_s()
@@ -1953,6 +2103,7 @@ class OpenAICompatProvider(LLMProvider):
                         messages, tools, model, max_tokens, temperature,
                         reasoning_effort, tool_choice,
                         provider_context,
+                        planner_output_request=planner_output_request,
                     )
                     body["stream"] = True
                     result = await self._responses.sdk_request(
@@ -1973,6 +2124,7 @@ class OpenAICompatProvider(LLMProvider):
                 messages, tools, model, max_tokens, temperature,
                 reasoning_effort, tool_choice,
                 extra_headers=affinity,
+                planner_output_request=planner_output_request,
             )
             kwargs = await prepare_inline_images(kwargs)
             if self._spec and self._spec.name == "zhipu" and tools and on_tool_call_delta:
