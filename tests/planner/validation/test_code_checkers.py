@@ -56,6 +56,11 @@ class TestPythonSyntaxChecker(unittest.TestCase):
         result = self.checker.validate(criterion, self.workspace_root)
         self.assertFalse(result.passed)
 
+    def test_non_string_path(self):
+        criterion = self._create_criterion(123)
+        result = self.checker.validate(criterion, self.workspace_root)
+        self.assertFalse(result.passed)
+
 
 class TestJsonValidChecker(unittest.TestCase):
     def setUp(self):
@@ -118,6 +123,11 @@ class TestJsonValidChecker(unittest.TestCase):
 
     def test_path_outside_workspace(self):
         criterion = self._create_criterion("../outside.json")
+        result = self.checker.validate(criterion, self.workspace_root)
+        self.assertFalse(result.passed)
+
+    def test_non_string_path(self):
+        criterion = self._create_criterion(123)
         result = self.checker.validate(criterion, self.workspace_root)
         self.assertFalse(result.passed)
 

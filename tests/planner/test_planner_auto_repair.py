@@ -4,6 +4,8 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 from nanobot.planner.planner import Planner
+from nanobot.providers.capabilities import PlannerOutputRequest
+from nanobot.planner.output_schema import PLANNER_OUTPUT_JSON_SCHEMA
 
 
 class TestPlannerAutoRepair(unittest.IsolatedAsyncioTestCase):
@@ -63,6 +65,13 @@ class TestPlannerAutoRepair(unittest.IsolatedAsyncioTestCase):
         result = await self.planner.plan({"goal": "创建应用"})
         self.assertEqual(result, "test graph")
         self.assertEqual(self.runtime.provider.chat_with_retry.await_count, 1)
+        request = self.runtime.provider.chat_with_retry.await_args.kwargs[
+            "planner_output_request"
+        ]
+
+        self.assertIsInstance(request, PlannerOutputRequest)
+        self.assertEqual(request.format, "json")
+        self.assertIs(request.json_schema, PLANNER_OUTPUT_JSON_SCHEMA)
         self.planner._build_task_graph.assert_called_once()
 
     async def test_first_parse_failure_repair_success(self):
@@ -73,6 +82,17 @@ class TestPlannerAutoRepair(unittest.IsolatedAsyncioTestCase):
         result = await self.planner.plan({"goal": "创建应用"})
         self.assertEqual(result, "test graph")
         self.assertEqual(self.runtime.provider.chat_with_retry.await_count, 2)
+        first_request = (
+            self.runtime.provider.chat_with_retry.await_args_list[0]
+            .kwargs["planner_output_request"]
+        )
+        repair_request = (
+            self.runtime.provider.chat_with_retry.await_args_list[1]
+            .kwargs["planner_output_request"]
+        )
+
+        self.assertIs(first_request, repair_request)
+        self.assertIs(first_request.json_schema, PLANNER_OUTPUT_JSON_SCHEMA)
         self.planner._build_task_graph.assert_called_once()
         repair_messages = self.runtime.provider.chat_with_retry.await_args_list[1].kwargs["messages"]
         self.assertEqual(repair_messages[-2]["content"], self._invalid_response())

@@ -6,9 +6,8 @@ from collections.abc import AsyncIterator
 
 import httpx
 import pytest
-from agent.runner_helpers import failed_test_consolidator
 from openai import AsyncOpenAI
-
+from tests.agent.runner_helpers import failed_test_consolidator
 from nanobot.agent.hook import AgentHook
 from nanobot.agent.memory import MemoryArchiver, MemoryStore
 from nanobot.agent.runner import AgentRunner, AgentRunSpec

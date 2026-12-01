@@ -1,5 +1,8 @@
+﻿from copy import deepcopy
+from dataclasses import dataclass, field
+from enum import Enum
+from typing import Any
 
-from dataclasses import dataclass
 from enum import Enum
 from typing import Any
 
@@ -19,66 +22,62 @@ class PlannerOutputCapabilities:
     strict_json_schema: CapabilityStatus = CapabilityStatus.UNKNOWN
 
 @dataclass(frozen=True)
+class PlannerOutputAPICapabilities:
+    """Planner output capabilities grouped by request API."""
+
+    chat_completions: PlannerOutputCapabilities = field(
+        default_factory=PlannerOutputCapabilities
+    )
+    responses: PlannerOutputCapabilities = field(
+        default_factory=PlannerOutputCapabilities
+    )
+    anthropic_messages: PlannerOutputCapabilities = field(
+        default_factory=PlannerOutputCapabilities
+    )
+
+    def for_api(self, request_api: str) -> PlannerOutputCapabilities:
+        """Return capabilities for one request API."""
+        if request_api not in {
+            "chat_completions",
+            "responses",
+            "anthropic_messages",
+        }:
+            raise ValueError(f"Unsupported request API: {request_api}")
+        return getattr(self, request_api)
+
+@dataclass(frozen=True)
 class PlannerOutputRequest:
     format: str = "json"
     json_schema: dict[str, Any] | None = None
 
-# Shared capability profiles.
-_JSON_SCHEMA_CAPABILITIES = PlannerOutputCapabilities(
-    json_mode=CapabilityStatus.UNSUPPORTED,
-    json_schema=CapabilityStatus.SUPPORTED,
-    strict_json_schema=CapabilityStatus.SUPPORTED,
-)
-
-_GEMINI_SCHEMA_CAPABILITIES = PlannerOutputCapabilities(
-    json_mode=CapabilityStatus.UNKNOWN,
-    json_schema=CapabilityStatus.SUPPORTED,
-    strict_json_schema=CapabilityStatus.SUPPORTED,
-)
-
-_JSON_MODE_ONLY_CAPABILITIES = PlannerOutputCapabilities(
-    json_mode=CapabilityStatus.SUPPORTED,
-    json_schema=CapabilityStatus.UNSUPPORTED,
-    strict_json_schema=CapabilityStatus.UNSUPPORTED,
-)
-
-_STRICT_JSON_SCHEMA_CAPABILITIES = PlannerOutputCapabilities(
-    json_mode=CapabilityStatus.SUPPORTED,
-    json_schema=CapabilityStatus.SUPPORTED,
-    strict_json_schema=CapabilityStatus.SUPPORTED,
-)
-
-# Provider-level capability declarations.
-_PLANNER_OUTPUT_PROVIDER_CAPABILITIES = {
-    "anthropic": _JSON_SCHEMA_CAPABILITIES,
-}
-_PLANNER_OUTPUT_MODEL_RULES = {
-    "gemini": (
-        ("gemini-", _GEMINI_SCHEMA_CAPABILITIES),
-    ),
-    "openai": (
-        ("gpt-4.1", _STRICT_JSON_SCHEMA_CAPABILITIES),
-        ("gpt-4o", _STRICT_JSON_SCHEMA_CAPABILITIES),
-        ("gpt-5", _STRICT_JSON_SCHEMA_CAPABILITIES),
-        ("gpt-6", _STRICT_JSON_SCHEMA_CAPABILITIES),
-        ("gpt-4", _JSON_MODE_ONLY_CAPABILITIES),
-        ("gpt-3.5-turbo", _JSON_MODE_ONLY_CAPABILITIES),
-    ),
-}
-
-
-def resolve_planner_output_capabilities(
+def adapt_planner_output_schema(
     provider_name: str,
-    model: str,
-) -> PlannerOutputCapabilities | None:
-    """Resolve Planner output capabilities by provider and model."""
+    schema: dict[str, Any],
+) -> dict[str, Any]:
+    """Adapt a Planner JSON Schema to a provider's supported subset."""
     provider_name = provider_name.lower()
-    model_name = model.lower()
+    unsupported_keywords: set[str] = set()
+    if provider_name in {"openai", "anthropic"}:
+        unsupported_keywords = {"minLength", "maxLength"}
+    elif provider_name == "gemini":
+        unsupported_keywords = {
+            "minLength",
+            "maxLength",
+            "pattern",
+        }
+    adapted_schema = deepcopy(schema)
 
-    for prefix, capabilities in _PLANNER_OUTPUT_MODEL_RULES.get(
-        provider_name, ()
-    ):
-        if model_name.startswith(prefix):
-            return capabilities
+    def remove_unsupported(node: Any) -> None:
+        if isinstance(node, dict):
+            for keyword in unsupported_keywords:
+                node.pop(keyword, None)
 
-    return _PLANNER_OUTPUT_PROVIDER_CAPABILITIES.get(provider_name)
+            for value in node.values():
+                remove_unsupported(value)
+
+        elif isinstance(node, list):
+            for item in node:
+                remove_unsupported(item)
+
+    remove_unsupported(adapted_schema)
+    return adapted_schema

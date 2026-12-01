@@ -12,7 +12,7 @@ Every entry writes out all fields so you can copy-paste as a template.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, get_args
 
 from pydantic.alias_generators import to_snake
 
@@ -29,7 +29,7 @@ from dataclasses import dataclass, field
 from nanobot.providers.capabilities import (
     CapabilityStatus,
     PlannerOutputCapabilities,
-    resolve_planner_output_capabilities,
+    PlannerOutputAPICapabilities,
 )
 
 
@@ -46,6 +46,29 @@ class ProviderModelSpec:
     supports_backend_search: bool = False
     api: ModelAPICapabilities | None = None
 
+
+def _merge_planner_output_capabilities(
+    base: PlannerOutputCapabilities,
+    override: PlannerOutputCapabilities,
+) -> PlannerOutputCapabilities:
+    """Override only explicitly declared capability statuses."""
+    return PlannerOutputCapabilities(
+        json_mode=(
+            override.json_mode
+            if override.json_mode != CapabilityStatus.UNKNOWN
+            else base.json_mode
+        ),
+        json_schema=(
+            override.json_schema
+            if override.json_schema != CapabilityStatus.UNKNOWN
+            else base.json_schema
+        ),
+        strict_json_schema=(
+            override.strict_json_schema
+            if override.strict_json_schema != CapabilityStatus.UNKNOWN
+            else base.strict_json_schema
+        ),
+    )
 
 @dataclass(frozen=True)
 class ProviderSpec:
@@ -155,25 +178,69 @@ class ProviderSpec:
         tuple[str, PlannerOutputCapabilities], ...
     ] = ()
 
+    planner_output_api_capabilities: PlannerOutputAPICapabilities | None = None
+
+    planner_output_api_model_rules: tuple[
+        tuple[str, str, PlannerOutputCapabilities], ...
+    ] = ()
+
+
     def planner_output_capabilities_for(
         self,
         model: str,
+        request_api: str | None = None,
     ) -> PlannerOutputCapabilities:
-        """Return planner output capabilities for a model."""
+        """Resolve planner output capabilities by provider, API, and model."""
         model_name = model.lower()
-        # Explicit model-level overrides have the highest priority.
-        for prefix, capabilities in self.planner_output_model_rules:
+
+        if request_api is not None and request_api not in get_args(RequestAPI):
+            raise ValueError(f"Unsupported request API: {request_api}")
+
+        if request_api is not None and request_api not in self.request_apis:
+            raise ValueError(
+                f"Provider '{self.name}' does not support request API: {request_api}"
+            )
+
+        # 1. Start with provider-level defaults.
+        capabilities = self.planner_output_capabilities
+
+        # 2. Apply API-level defaults.
+        if request_api is not None and self.planner_output_api_capabilities is not None:
+            api_capabilities = self.planner_output_api_capabilities.for_api(
+                request_api
+            )
+            capabilities = _merge_planner_output_capabilities(
+                capabilities,
+                api_capabilities,
+            )
+
+        # 3. Apply model-specific rules.
+        # Model rules override provider and API defaults.
+        for prefix, rule_capabilities in self.planner_output_model_rules:
             if model_name.startswith(prefix.lower()):
-                return capabilities
-        # Resolve centrally by provider and model.
-        capabilities = resolve_planner_output_capabilities(
-            self.name,
-            model_name,
-        )
-        # Use the ProviderSpec default only when no central declaration exists.
-        if capabilities is not None:
-            return capabilities
-        return self.planner_output_capabilities
+                capabilities = _merge_planner_output_capabilities(
+                    capabilities,
+                    rule_capabilities,
+                )
+                break
+
+        # 4. Apply API + model-specific rules.
+        # These have the highest priority.
+        if request_api is not None:
+            for api, prefix, rule_capabilities in self.planner_output_api_model_rules:
+                if (
+                    api == request_api
+                    and model_name.startswith(prefix.lower())
+                ):
+                    capabilities = _merge_planner_output_capabilities(
+                        capabilities,
+                        rule_capabilities,
+                    )
+                    break
+
+        return capabilities
+
+
 
     @property
     def label(self) -> str:
@@ -229,6 +296,30 @@ class ProviderSpec:
                 f"Available request APIs: {', '.join(self.request_apis)}."
             )
 
+
+_OPENAI_PLANNER_STRICT_OUTPUT = PlannerOutputCapabilities(
+    json_mode=CapabilityStatus.SUPPORTED,
+    json_schema=CapabilityStatus.SUPPORTED,
+    strict_json_schema=CapabilityStatus.SUPPORTED,
+)
+
+_OPENAI_PLANNER_JSON_MODE = PlannerOutputCapabilities(
+    json_mode=CapabilityStatus.SUPPORTED,
+    json_schema=CapabilityStatus.UNSUPPORTED,
+    strict_json_schema=CapabilityStatus.UNSUPPORTED,
+)
+
+_ANTHROPIC_PLANNER_SCHEMA = PlannerOutputCapabilities(
+    json_mode=CapabilityStatus.UNSUPPORTED,
+    json_schema=CapabilityStatus.SUPPORTED,
+    strict_json_schema=CapabilityStatus.SUPPORTED,
+)
+
+_GEMINI_PLANNER_SCHEMA = PlannerOutputCapabilities(
+    json_mode=CapabilityStatus.UNKNOWN,
+    json_schema=CapabilityStatus.SUPPORTED,
+    strict_json_schema=CapabilityStatus.SUPPORTED,
+)
 
 # ---------------------------------------------------------------------------
 # PROVIDERS — the registry. Order = priority. Copy any entry as template.
@@ -508,6 +599,7 @@ PROVIDERS: tuple[ProviderSpec, ...] = (
         display_name="Anthropic",
         backend="anthropic",
         supports_prompt_caching=True,
+        planner_output_capabilities=_ANTHROPIC_PLANNER_SCHEMA,
     ),
     # OpenAI: SDK default base URL (no override needed)
     ProviderSpec(
@@ -518,6 +610,17 @@ PROVIDERS: tuple[ProviderSpec, ...] = (
         display_name="OpenAI",
         backend="openai_compat",
         supports_max_completion_tokens=True,
+        planner_output_model_rules=(
+            # Models with strict JSON Schema support
+            ("gpt-4.1", _OPENAI_PLANNER_STRICT_OUTPUT),
+            ("gpt-4o", _OPENAI_PLANNER_STRICT_OUTPUT),
+            ("gpt-5", _OPENAI_PLANNER_STRICT_OUTPUT),
+            ("gpt-6", _OPENAI_PLANNER_STRICT_OUTPUT),
+
+            # Models with JSON mode only
+            ("gpt-4", _OPENAI_PLANNER_JSON_MODE),
+            ("gpt-3.5-turbo", _OPENAI_PLANNER_JSON_MODE),
+        ),
         responses=ResponsesCapabilities(
             model_prefixes=("gpt-5", "gpt-6", "o1", "o3", "o4"),
             route_reasoning=True,
@@ -677,6 +780,9 @@ PROVIDERS: tuple[ProviderSpec, ...] = (
         display_name="Gemini",
         backend="openai_compat",
         default_api_base="https://generativelanguage.googleapis.com/v1beta/openai/",
+        planner_output_model_rules=(
+            ("gemini-", _GEMINI_PLANNER_SCHEMA),
+        ),
     ),
     # Zhipu (智谱): OpenAI-compatible at open.bigmodel.cn
     ProviderSpec(

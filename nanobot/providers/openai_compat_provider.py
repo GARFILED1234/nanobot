@@ -46,6 +46,7 @@ from nanobot.providers.capabilities import (
     CapabilityStatus,
     PlannerOutputCapabilities,
     PlannerOutputRequest,
+    adapt_planner_output_schema,
 )
 
 if TYPE_CHECKING:
@@ -549,25 +550,31 @@ class OpenAICompatProvider(LLMProvider):
     def get_planner_output_capabilities(
         self,
         model: str | None = None,
+        request_api: str | None = None,
     ) -> PlannerOutputCapabilities:
         if self._spec is None:
             return PlannerOutputCapabilities()
+
         model_name = self._request_model_name(
             model or self.default_model
         )
         return self._spec.planner_output_capabilities_for(
-            model_name
+            model_name,
+            request_api=request_api,
         )
-
     def _select_planner_output_mode(
         self,
         request: PlannerOutputRequest | None,
         model: str | None = None,
+        request_api: str | None = None,
     ) -> str:
         """Select the strongest output mode explicitly supported by the model."""
         if request is None or request.format != "json":
             return "plain_text"
-        capabilities = self.get_planner_output_capabilities(model)
+        capabilities = self.get_planner_output_capabilities(
+            model,
+            request_api=request_api,
+        )
         if request.json_schema is not None:
             if (
                 capabilities.strict_json_schema
@@ -590,7 +597,11 @@ class OpenAICompatProvider(LLMProvider):
         model: str | None = None,
     ) -> dict[str, Any] | None:
         """Build the Chat Completions response_format parameter."""
-        mode = self._select_planner_output_mode(request, model)
+        mode = self._select_planner_output_mode(
+            request,
+            model,
+            request_api="chat_completions",
+        )
         if mode == "plain_text":
             return None
         if mode == "json_mode":
@@ -601,7 +612,10 @@ class OpenAICompatProvider(LLMProvider):
             "type": "json_schema",
             "json_schema": {
                 "name": "planner_output",
-                "schema": request.json_schema,
+                "schema": adapt_planner_output_schema(
+                        self._spec.name if self._spec is not None else "",
+                        request.json_schema,
+                    ),
                 "strict": mode == "strict_json_schema",
             },
         }
@@ -613,7 +627,11 @@ class OpenAICompatProvider(LLMProvider):
         model: str | None = None,
     ) -> dict[str, Any] | None:
         """Build the Responses API text.format parameter."""
-        mode = self._select_planner_output_mode(request, model)
+        mode = self._select_planner_output_mode(
+            request,
+            model,
+            request_api="responses",
+        )
         if mode == "plain_text":
             return None
         if mode == "json_mode":
@@ -623,7 +641,10 @@ class OpenAICompatProvider(LLMProvider):
         return {
             "type": "json_schema",
             "name": "planner_output",
-            "schema": request.json_schema,
+            "schema": adapt_planner_output_schema(
+                self._spec.name if self._spec is not None else "",
+                request.json_schema,
+            ),
             "strict": mode == "strict_json_schema",
         }
 

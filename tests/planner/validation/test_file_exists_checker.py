@@ -37,7 +37,7 @@ class TestFileExistsChecker(unittest.TestCase):
         self.assertTrue(result.passed)
         self.assertEqual(result.criterion_id, "C1")
         self.assertTrue(result.feedback)
-        self.assertIn(str(target.resolve()), result.evidence)
+        self.assertIn(str(target.resolve()), result.feedback[0])
 
     def test_nonexistent_file_should_fail(self):
         result = self.checker.validate(

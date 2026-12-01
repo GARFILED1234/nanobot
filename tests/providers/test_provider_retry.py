@@ -12,6 +12,10 @@ from nanobot.providers.base import (
     ProviderCallContext,
     ProviderConversationState,
 )
+from types import SimpleNamespace
+
+from nanobot.providers.capabilities import PlannerOutputRequest
+from nanobot.providers.fallback_provider import FallbackProvider
 
 
 class ScriptedProvider(LLMProvider):
@@ -962,3 +966,64 @@ async def test_chat_stream_with_retry_normalizes_explicit_none_max_tokens() -> N
     assert response.content == "ok"
     assert provider.last_kwargs["max_tokens"] == 4096
     assert provider.last_kwargs["temperature"] == 0.7
+
+@pytest.mark.asyncio
+async def test_planner_output_request_preserved_through_fallback() -> None:
+    class RecordingProvider(ScriptedProvider):
+        def __init__(self, responses):
+            super().__init__(responses)
+            self.planner_requests = []
+
+        async def chat_with_retry(self, *args, **kwargs):
+            self.planner_requests.append(
+                kwargs.get("planner_output_request")
+            )
+            return await super().chat_with_retry(*args, **kwargs)
+
+    request = PlannerOutputRequest(
+        format="json",
+        json_schema={
+            "type": "object",
+            "properties": {},
+            "required": [],
+            "additionalProperties": False,
+        },
+    )
+
+    primary = RecordingProvider([
+        LLMResponse(
+            content="primary unavailable",
+            finish_reason="error",
+            error_kind="timeout",
+        )
+    ])
+
+    fallback = RecordingProvider([
+        LLMResponse(content="fallback ok")
+    ])
+
+    preset = SimpleNamespace(
+        model="fallback-model",
+        max_tokens=256,
+        temperature=0.2,
+        reasoning_effort=None,
+        context_window_tokens=4096,
+    )
+
+    provider = FallbackProvider(
+        primary,
+        [preset],
+        lambda _preset: fallback,
+    )
+
+    response = await provider.chat_with_retry(
+        messages=[{"role": "user", "content": "hello"}],
+        model="primary-model",
+        planner_output_request=request,
+    )
+
+    assert response.content == "fallback ok"
+    assert len(primary.planner_requests) == 1
+    assert len(fallback.planner_requests) == 1
+    assert primary.planner_requests[0] is request
+    assert fallback.planner_requests[0] is request

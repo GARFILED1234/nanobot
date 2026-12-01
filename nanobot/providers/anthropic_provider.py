@@ -11,9 +11,13 @@ import string
 from collections import deque
 from collections.abc import Awaitable, Callable, Iterable
 from typing import TYPE_CHECKING, Any, cast
-from nanobot.providers.capabilities import PlannerOutputCapabilities, PlannerOutputRequest
 from loguru import logger
-
+from nanobot.providers.capabilities import (
+    CapabilityStatus,
+    PlannerOutputCapabilities,
+    PlannerOutputRequest,
+    adapt_planner_output_schema,
+)
 from nanobot.providers.base import (
     LLMProvider,
     LLMResponse,
@@ -674,6 +678,8 @@ class AnthropicProvider(LLMProvider):
             planner_output_request is not None
             and planner_output_request.format == "json"
             and planner_output_request.json_schema is not None
+            and self.get_planner_output_capabilities(model_name).json_schema
+            == CapabilityStatus.SUPPORTED
         ):
             output_config = kwargs.get("output_config")
             if not isinstance(output_config, dict):
@@ -682,9 +688,12 @@ class AnthropicProvider(LLMProvider):
                 output_config = dict(output_config)
 
             output_config["format"] = {
-                "type": "json_schema",
-                "schema": planner_output_request.json_schema,
-            }
+            "type": "json_schema",
+            "schema": adapt_planner_output_schema(
+                "anthropic",
+                planner_output_request.json_schema,
+            ),
+        }
             kwargs["output_config"] = output_config
         return kwargs
 

@@ -1,16 +1,17 @@
 
 import unittest
-from unittest.mock import AsyncMock, patch
+from unittest.mock import ANY, AsyncMock, patch
 
 from nanobot.planner.workflow import DAGWorkflow
 from nanobot.planner.graph import TaskGraph
 from nanobot.planner.models import Task, TaskStatus
-
+from pathlib import Path
+from types import SimpleNamespace
 
 class TestDAGWorkflow(unittest.IsolatedAsyncioTestCase):
 
     def setUp(self):
-        self.manager = object()
+        self.manager = SimpleNamespace(workspace=Path.cwd())
         self.runtime = object()
         self.max_concurrency = 3
 
@@ -88,6 +89,7 @@ class TestDAGWorkflow(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             result,
             {
+                "success": True,
                 "terminal_results": [
                     {
                         "task_id": "T2",
@@ -121,10 +123,12 @@ class TestDAGWorkflow(unittest.IsolatedAsyncioTestCase):
         )
 
         MockDAGExecutor.assert_called_once_with(
-            graph,
-            MockSubagentExecutor.return_value,
-            self.max_concurrency,
-        )
+    graph=graph,
+    execute_task=MockSubagentExecutor.return_value,
+    validator=ANY,
+    workspace_root=self.manager.workspace,
+    max_concurrency=self.max_concurrency,
+)
 
         MockDAGExecutor.return_value.execute.assert_awaited_once()
 
@@ -208,11 +212,14 @@ class TestDAGWorkflow(unittest.IsolatedAsyncioTestCase):
                 None,
             )
 
+
             MockDAGExecutor.assert_called_once_with(
-                graph,
-                MockSubagentExecutor.return_value,
-                self.max_concurrency,
-            )
+    graph=graph,
+    execute_task=MockSubagentExecutor.return_value,
+    validator=ANY,
+    workspace_root=self.manager.workspace,
+    max_concurrency=self.max_concurrency,
+)
 
             MockDAGExecutor.return_value.execute.assert_awaited_once()
 

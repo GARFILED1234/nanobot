@@ -4,6 +4,8 @@ from .graph import TaskGraph
 from .models import Task,AcceptanceCriterion
 from nanobot.utils.llm_runtime import LLMRuntime
 from nanobot.utils.prompt_templates import render_template
+from nanobot.providers.capabilities import PlannerOutputRequest
+from .output_schema import PLANNER_OUTPUT_JSON_SCHEMA
 
 SUPPORTED_CRITERION_TYPES = {
     "file_exists",
@@ -44,12 +46,17 @@ class Planner:
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": para},
         ]
+        planner_output_request = PlannerOutputRequest(
+            format="json",
+            json_schema=PLANNER_OUTPUT_JSON_SCHEMA,
+        )
         response = await self.runtime.provider.chat_with_retry(
             messages=messages,
             model=self.runtime.model,
             max_tokens=self.runtime.generation.max_tokens,
             temperature=self.runtime.generation.temperature,
             reasoning_effort=self.runtime.generation.reasoning_effort,
+            planner_output_request=planner_output_request,
         )
         content = response.content
         print(f"[Planner Debug] response.content type: {type(content)}")
@@ -82,6 +89,7 @@ class Planner:
                 max_tokens=self.runtime.generation.max_tokens,
                 temperature=self.runtime.generation.temperature,
                 reasoning_effort=self.runtime.generation.reasoning_effort,
+                planner_output_request=planner_output_request,
             )
             repaired_content = repair_response.content
             if not isinstance(repaired_content, str) or not (repaired_content := repaired_content.strip()):
@@ -211,7 +219,7 @@ class Planner:
                         raise ValueError(
                             f"Planner验收标准错误：{task_id}/{criterion_id}参数名称规范化后重复，参数名={p}"
                         )
-                    new_parameters[p]=v
+                    new_parameters[p] = v
                 actual = set(new_parameters.keys())
                 required = CRITERION_REQUIRED_PARAMETERS.get(criterion_type)
                 if actual != required:

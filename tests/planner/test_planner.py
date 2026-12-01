@@ -41,7 +41,20 @@ class TestPlanner(unittest.TestCase):
             "acceptance_criteria": (
                 acceptance_criteria
                 if acceptance_criteria is not None
-                else ["实现指定功能", "通过对应测试"]
+                else [
+    {
+        "criterion_id": "C1",
+        "type": "file_exists",
+        "description": "实现指定功能",
+        "parameters": {"path": "app.py"},
+    },
+    {
+        "criterion_id": "C2",
+        "type": "python_syntax",
+        "description": "通过对应测试",
+        "parameters": {"path": "app.py"},
+    },
+]
             ),
         }
 
@@ -77,8 +90,12 @@ class TestPlanner(unittest.TestCase):
         task2 = graph.get_task("T2")
 
         self.assertEqual(
-            task1.acceptance_criteria,
-            ["实现指定功能", "通过对应测试"],
+            [c.criterion_id for c in task1.acceptance_criteria],
+            ["C1", "C2"],
+        )
+        self.assertEqual(
+            [c.type for c in task1.acceptance_criteria],
+            ["file_exists", "python_syntax"],
         )
         self.assertEqual(task2.dependencies, ["T1"])
 

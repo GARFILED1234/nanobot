@@ -1,10 +1,15 @@
 
 import unittest
 import asyncio
-
+from nanobot.planner.models import AcceptanceCriterion
 from nanobot.planner.models import Task, TaskStatus
 from nanobot.planner.graph import TaskGraph
 from nanobot.planner.executor import DAGExecutor
+from pathlib import Path
+from nanobot.planner.models import ValidationResult
+from nanobot.planner.validation.validator import TaskResultValidator
+from nanobot.planner.validation.validator import TaskResultValidator
+from nanobot.planner.validation.registry import create_default_registry
 
 
 class TestDAGExecutor(unittest.IsolatedAsyncioTestCase):
@@ -53,7 +58,7 @@ class TestDAGExecutor(unittest.IsolatedAsyncioTestCase):
             execution_order.append(f"{task.task_id}_END")
             return f"{task.task_id}_result"
 
-        executor = DAGExecutor(
+        executor = self._make_executor(
             graph=graph,
             execute_task=execute_task,
             max_concurrency=2,
@@ -85,7 +90,7 @@ class TestDAGExecutor(unittest.IsolatedAsyncioTestCase):
             execution_order.index("T3_START"),
         )
 
-    
+
     async def test_retry_and_dependency_execution(self):
         graph = TaskGraph()
 
@@ -127,7 +132,7 @@ class TestDAGExecutor(unittest.IsolatedAsyncioTestCase):
 
             return f"{task.task_id}_result"
 
-        executor = DAGExecutor(
+        executor = self._make_executor(
             graph=graph,
             execute_task=execute_task,
             max_concurrency=2,
@@ -183,7 +188,7 @@ class TestDAGExecutor(unittest.IsolatedAsyncioTestCase):
 
             return f"{task.task_id}_result"
 
-        executor = DAGExecutor(
+        executor = self._make_executor(
             graph=graph,
             execute_task=execute_task,
             max_concurrency=2,
@@ -201,7 +206,7 @@ class TestDAGExecutor(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(t2.retry_count, 2)
 
-    
+
     async def test_max_concurrency_limit(self):
         graph = TaskGraph()
 
@@ -232,7 +237,7 @@ class TestDAGExecutor(unittest.IsolatedAsyncioTestCase):
 
             return f"{task.task_id}_result"
 
-        executor = DAGExecutor(
+        executor = self._make_executor(
             graph=graph,
             execute_task=execute_task,
             max_concurrency=2,
@@ -285,7 +290,7 @@ class TestDAGExecutor(unittest.IsolatedAsyncioTestCase):
 
             return f"{task.task_id}_result"
 
-        executor = DAGExecutor(
+        executor = self._make_executor(
             graph=graph,
             execute_task=execute_task,
             max_concurrency=2,
@@ -330,7 +335,7 @@ class TestDAGExecutor(unittest.IsolatedAsyncioTestCase):
             finally:
                 cancelled.set()
 
-        executor = DAGExecutor(
+        executor = self._make_executor(
             graph=graph,
             execute_task=execute_task,
         )
@@ -383,7 +388,7 @@ class TestDAGExecutor(unittest.IsolatedAsyncioTestCase):
             started.set()
             await asyncio.Event().wait()
 
-        executor = DAGExecutor(
+        executor = self._make_executor(
             graph=graph,
             execute_task=execute_task,
         )
@@ -444,7 +449,7 @@ class TestDAGExecutor(unittest.IsolatedAsyncioTestCase):
             finally:
                 cancelled.add(task.task_id)
 
-        executor = DAGExecutor(
+        executor = self._make_executor(
             graph=graph,
             execute_task=execute_task,
             max_concurrency=2,
@@ -482,6 +487,26 @@ class TestDAGExecutor(unittest.IsolatedAsyncioTestCase):
 
         # 检查运行任务映射清空
         self.assertEqual(executor.running_tasks, {})
+
+    def _make_executor(self, *, graph, execute_task, max_concurrency=3):
+        for task in graph.tasks.values():
+            if not task.acceptance_criteria:
+                task.acceptance_criteria = [
+                    AcceptanceCriterion(
+                        criterion_id="C1",
+                        type="file_exists",
+                        description="项目配置文件存在",
+                        parameters={"path": "pyproject.toml"},
+                    )
+                ]
+
+        return DAGExecutor(
+            graph=graph,
+            execute_task=execute_task,
+            validator=TaskResultValidator(create_default_registry()),
+            workspace_root=Path.cwd(),
+            max_concurrency=max_concurrency,
+        )
 
 
 

@@ -30,7 +30,7 @@ class TestAcceptanceCriteria(unittest.TestCase):
         })
     def test_empty_acceptance_criteria_rejected(self):
         response = self._build_response(criteria=[])
-        with self.assertRaisesRegex(ValueError, "任务验收标准不能为空"):
+        with self.assertRaisesRegex(ValueError, "验收标准不能为空"):
             self.planner._parse_response(response)
     def test_parameter_name_with_surrounding_spaces_normalized(self):
         response = self._build_response(parameters={" path ": "my project/app.py"})
@@ -44,7 +44,7 @@ class TestAcceptanceCriteria(unittest.TestCase):
                 " path ": "other.py"
             }
         )
-        with self.assertRaisesRegex(ValueError, "验收标准参数名称重复"):
+        with self.assertRaisesRegex(ValueError, "参数名称规范化后重复"):
             self.planner._parse_response(response)
     def test_path_value_internal_spaces_preserved(self):
         response = self._build_response(parameters={"path": "my project/app.py"})
@@ -57,13 +57,13 @@ class TestAcceptanceCriteria(unittest.TestCase):
             self.planner._parse_response(response)
     def test_missing_required_parameter_rejected(self):
         response = self._build_response(parameters={})
-        with self.assertRaisesRegex(ValueError, "验收标准参数不符合要求"):
+        with self.assertRaisesRegex(ValueError, "parameters不符合file_exists要求"):
             self.planner._parse_response(response)
     def test_extra_parameter_rejected(self):
         response = self._build_response(
             parameters={"path": "app.py", "extra": "value"}
         )
-        with self.assertRaisesRegex(ValueError, "验收标准参数不符合要求"):
+        with self.assertRaisesRegex(ValueError, "parameters不符合file_exists要求"):
             self.planner._parse_response(response)
     def test_duplicate_criterion_id_after_strip_rejected(self):
         criteria = [

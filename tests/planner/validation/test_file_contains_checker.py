@@ -39,8 +39,8 @@ class TestFileContainsChecker(unittest.TestCase):
 
         self.assertTrue(result.passed)
         self.assertEqual(result.criterion_id, "C1")
-        self.assertIn("hello", result.evidence[0])
-        self.assertEqual(result.feedback, "文件包含期望文本")
+
+        self.assertEqual(result.feedback, ["文件包含期望文本：hello"])
 
     def test_file_does_not_contain_text(self):
         target = self.workspace_root / "test.txt"
@@ -49,7 +49,7 @@ class TestFileContainsChecker(unittest.TestCase):
         result = self._validate()
 
         self.assertFalse(result.passed)
-        self.assertEqual(result.feedback, "文件内容不符合预期要求")
+        self.assertEqual(result.feedback, ["文件内容不包含期望文本：hello"])
 
     def test_file_not_exists(self):
         result = self._validate("missing.txt", "hello")
@@ -62,7 +62,7 @@ class TestFileContainsChecker(unittest.TestCase):
         result = self._validate()
 
         self.assertFalse(result.passed)
-        self.assertEqual(result.feedback, "文件检查失败")
+        self.assertEqual(result.feedback, ["文件检查失败"])
 
     def test_empty_path(self):
         result = self._validate("", "hello")
@@ -130,7 +130,7 @@ class TestFileContainsChecker(unittest.TestCase):
         result = self._validate("large.txt", "hello")
 
         self.assertFalse(result.passed)
-        self.assertEqual(result.feedback, "文件大小超过1MB，跳过检查")
+        self.assertEqual(result.feedback, ["文件大小为 1048577 字节，超过 1MB，跳过检查"])
 
     def test_invalid_utf8_file(self):
         target = self.workspace_root / "invalid.txt"
