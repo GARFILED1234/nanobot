@@ -11,13 +11,14 @@ import string
 from collections import deque
 from collections.abc import Awaitable, Callable, Iterable
 from typing import TYPE_CHECKING, Any, cast
-
+from nanobot.providers.capabilities import PlannerOutputCapabilities, PlannerOutputRequest
 from loguru import logger
 
 from nanobot.providers.base import (
     LLMProvider,
     LLMResponse,
     LLMUsage,
+    ProviderCallContext,
     ToolCallRequest,
     resolve_stream_idle_timeout_s,
     tool_arguments_object_for_replay,
@@ -598,6 +599,7 @@ class AnthropicProvider(LLMProvider):
         reasoning_effort: str | None,
         tool_choice: str | dict[str, Any] | None,
         supports_caching: bool = True,
+        planner_output_request: PlannerOutputRequest | None = None,
     ) -> dict[str, Any]:
         model_name = (
             self._spec.request_model_name(model or self.default_model)
@@ -668,6 +670,22 @@ class AnthropicProvider(LLMProvider):
         if self._extra_body:
             kwargs["extra_body"] = self._extra_body
 
+        if (
+            planner_output_request is not None
+            and planner_output_request.format == "json"
+            and planner_output_request.json_schema is not None
+        ):
+            output_config = kwargs.get("output_config")
+            if not isinstance(output_config, dict):
+                output_config = {}
+            else:
+                output_config = dict(output_config)
+
+            output_config["format"] = {
+                "type": "json_schema",
+                "schema": planner_output_request.json_schema,
+            }
+            kwargs["output_config"] = output_config
         return kwargs
 
     # ------------------------------------------------------------------
@@ -750,6 +768,42 @@ class AnthropicProvider(LLMProvider):
         on substring so a future SDK message tweak doesn't break detection."""
         return isinstance(e, ValueError) and "streaming is required" in str(e).lower()
 
+    async def chat_with_planner_output(
+        self,
+        *,
+        planner_output_request: PlannerOutputRequest | None = None,
+        provider_context: ProviderCallContext | None = None,
+        **kwargs: Any,
+    ) -> LLMResponse:
+        if isinstance(provider_context, ProviderCallContext):
+            return await self.chat_with_context(
+                provider_context=provider_context,
+                planner_output_request=planner_output_request,
+                **kwargs,
+            )
+        return await self.chat(
+            planner_output_request=planner_output_request,
+            **kwargs,
+        )
+
+    async def chat_stream_with_planner_output(
+        self,
+        *,
+        planner_output_request: PlannerOutputRequest | None = None,
+        provider_context: ProviderCallContext | None = None,
+        **kwargs: Any,
+    ) -> LLMResponse:
+        if isinstance(provider_context, ProviderCallContext):
+            return await self.chat_stream_with_context(
+                provider_context=provider_context,
+                planner_output_request=planner_output_request,
+                **kwargs,
+            )
+        return await self.chat_stream(
+            planner_output_request=planner_output_request,
+            **kwargs,
+        )
+
     async def chat(
         self,
         messages: list[dict[str, Any]],
@@ -759,10 +813,12 @@ class AnthropicProvider(LLMProvider):
         temperature: float = 0.7,
         reasoning_effort: str | None = None,
         tool_choice: str | dict[str, Any] | None = None,
+        planner_output_request: PlannerOutputRequest | None = None,
     ) -> LLMResponse:
         kwargs = self._build_kwargs(
             await prepare_message_images(messages), tools, model, max_tokens, temperature,
             reasoning_effort, tool_choice,
+            planner_output_request=planner_output_request,
         )
         try:
             response = cast(Any, await self._client.messages.create(**kwargs))
@@ -797,10 +853,12 @@ class AnthropicProvider(LLMProvider):
         on_content_delta: Callable[[str], Awaitable[None]] | None = None,
         on_thinking_delta: Callable[[str], Awaitable[None]] | None = None,
         on_tool_call_delta: Callable[[dict[str, Any]], Awaitable[None]] | None = None,
+        planner_output_request: PlannerOutputRequest | None = None,
     ) -> LLMResponse:
         kwargs = self._build_kwargs(
             await prepare_message_images(messages), tools, model, max_tokens, temperature,
             reasoning_effort, tool_choice,
+            planner_output_request=planner_output_request,
         )
         idle_timeout_s = resolve_stream_idle_timeout_s()
         kwargs["timeout"] = idle_timeout_s
@@ -882,6 +940,21 @@ class AnthropicProvider(LLMProvider):
             )
         except Exception as e:
             return self._handle_error(e)
+
+    def get_planner_output_capabilities(
+        self,
+        model: str | None = None,
+    ) -> PlannerOutputCapabilities:
+        if self._spec is None:
+            return PlannerOutputCapabilities()
+
+        model_name = (
+            self._spec.request_model_name(model or self.default_model)
+        )
+
+        return self._spec.planner_output_capabilities_for(
+            model_name
+        )
 
     def get_default_model(self) -> str:
         return self.default_model

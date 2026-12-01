@@ -29,6 +29,7 @@ from dataclasses import dataclass, field
 from nanobot.providers.capabilities import (
     CapabilityStatus,
     PlannerOutputCapabilities,
+    resolve_planner_output_capabilities,
 )
 
 
@@ -159,13 +160,19 @@ class ProviderSpec:
         model: str,
     ) -> PlannerOutputCapabilities:
         """Return planner output capabilities for a model."""
-
         model_name = model.lower()
-
+        # Explicit model-level overrides have the highest priority.
         for prefix, capabilities in self.planner_output_model_rules:
             if model_name.startswith(prefix.lower()):
                 return capabilities
-
+        # Resolve centrally by provider and model.
+        capabilities = resolve_planner_output_capabilities(
+            self.name,
+            model_name,
+        )
+        # Use the ProviderSpec default only when no central declaration exists.
+        if capabilities is not None:
+            return capabilities
         return self.planner_output_capabilities
 
     @property
@@ -662,7 +669,6 @@ PROVIDERS: tuple[ProviderSpec, ...] = (
             supports_hosted_web_search=False,
         ),
     ),
-    # Gemini: Google's OpenAI-compatible endpoint
     ProviderSpec(
         name="gemini",
         keywords=("gemini", "gemma"),
