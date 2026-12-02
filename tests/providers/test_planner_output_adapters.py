@@ -122,7 +122,7 @@ def test_non_json_request_uses_plain_text() -> None:
     assert provider._build_responses_output_format(request) is None
 
 
-from nanobot.providers.anthropic_provider import AnthropicProvider
+
 
 
 def _anthropic_provider() -> AnthropicProvider:
