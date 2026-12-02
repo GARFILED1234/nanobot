@@ -33,6 +33,12 @@ from nanobot.providers.base import (
     resolve_stream_idle_timeout_s,
     tool_arguments_json_for_replay,
 )
+from nanobot.providers.capabilities import (
+    CapabilityStatus,
+    PlannerOutputCapabilities,
+    PlannerOutputRequest,
+    adapt_planner_output_schema,
+)
 from nanobot.providers.images import prepare_inline_images
 from nanobot.providers.model_api import (
     ModelAPICapabilities,
@@ -42,12 +48,6 @@ from nanobot.providers.model_api import (
     is_hosted_web_search_tool,
 )
 from nanobot.providers.openai_responses import ResponsesBackend, responses_state_matches
-from nanobot.providers.capabilities import (
-    CapabilityStatus,
-    PlannerOutputCapabilities,
-    PlannerOutputRequest,
-    adapt_planner_output_schema,
-)
 
 if TYPE_CHECKING:
     from openai import AsyncOpenAI as AsyncOpenAIType
@@ -590,7 +590,7 @@ class OpenAICompatProvider(LLMProvider):
             return "json_mode"
         return "plain_text"
 
-    
+
     def _build_chat_completions_output_format(
         self,
         request: PlannerOutputRequest | None,
@@ -615,6 +615,10 @@ class OpenAICompatProvider(LLMProvider):
                 "schema": adapt_planner_output_schema(
                         self._spec.name if self._spec is not None else "",
                         request.json_schema,
+                        unsupported_keywords=(
+                            self._spec.planner_output_unsupported_schema_keywords
+                            if self._spec is not None else None
+                        ),
                     ),
                 "strict": mode == "strict_json_schema",
             },
@@ -644,6 +648,10 @@ class OpenAICompatProvider(LLMProvider):
             "schema": adapt_planner_output_schema(
                 self._spec.name if self._spec is not None else "",
                 request.json_schema,
+                unsupported_keywords=(
+                    self._spec.planner_output_unsupported_schema_keywords
+                    if self._spec is not None else None
+                ),
             ),
             "strict": mode == "strict_json_schema",
         }

@@ -1,7 +1,8 @@
 
 from pathlib import Path
+
+from ...models import CriterionResult
 from ..base import Checker
-from ...models import AcceptanceCriterion, CriterionResult
 
 MAX_FILE_SIZE = 1024 * 1024
 

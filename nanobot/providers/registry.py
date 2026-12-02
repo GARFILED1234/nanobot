@@ -12,10 +12,16 @@ Every entry writes out all fields so you can copy-paste as a template.
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 from typing import Any, get_args
 
 from pydantic.alias_generators import to_snake
 
+from nanobot.providers.capabilities import (
+    CapabilityStatus,
+    PlannerOutputAPICapabilities,
+    PlannerOutputCapabilities,
+)
 from nanobot.providers.model_api import ModelAPICapabilities as ModelAPICapabilities
 from nanobot.providers.model_api import ProviderAPI as ProviderAPI
 from nanobot.providers.model_api import RequestAPI as RequestAPI
@@ -24,13 +30,6 @@ from nanobot.providers.model_api import hosted_web_search_enabled as hosted_web_
 from nanobot.providers.model_api import is_direct_openai_base as is_direct_openai_base
 from nanobot.providers.model_api import is_hosted_web_search_tool as is_hosted_web_search_tool
 from nanobot.providers.model_api import is_hosted_web_search_type as is_hosted_web_search_type
-
-from dataclasses import dataclass, field
-from nanobot.providers.capabilities import (
-    CapabilityStatus,
-    PlannerOutputCapabilities,
-    PlannerOutputAPICapabilities,
-)
 
 
 @dataclass(frozen=True)
@@ -170,6 +169,9 @@ class ProviderSpec:
     # any extra fields; other providers (DeepSeek) require this key on the
     # wire to keep thinking-mode history intact.
     strip_history_reasoning_content: bool = False
+
+    # JSON Schema keywords rejected by this provider's structured-output API.
+    planner_output_unsupported_schema_keywords: tuple[str, ...] = ()
 
     planner_output_capabilities: PlannerOutputCapabilities = field(
         default_factory=PlannerOutputCapabilities
@@ -319,6 +321,36 @@ _GEMINI_PLANNER_SCHEMA = PlannerOutputCapabilities(
     json_mode=CapabilityStatus.UNKNOWN,
     json_schema=CapabilityStatus.SUPPORTED,
     strict_json_schema=CapabilityStatus.SUPPORTED,
+)
+
+# JSON mode is declared independently from JSON Schema support. These
+# capabilities are based on provider-published API documentation.
+_VOLCENGINE_PLANNER_JSON_MODE = PlannerOutputCapabilities(
+    json_mode=CapabilityStatus.SUPPORTED,
+)
+
+_DEEPSEEK_PLANNER_JSON_MODE = PlannerOutputCapabilities(
+    json_mode=CapabilityStatus.SUPPORTED,
+    json_schema=CapabilityStatus.UNSUPPORTED,
+    strict_json_schema=CapabilityStatus.UNSUPPORTED,
+)
+
+_MISTRAL_PLANNER_JSON_MODE = PlannerOutputCapabilities(
+    json_mode=CapabilityStatus.SUPPORTED,
+)
+
+_MISTRAL_PLANNER_JSON_UNSUPPORTED = PlannerOutputCapabilities(
+    json_mode=CapabilityStatus.UNSUPPORTED,
+    json_schema=CapabilityStatus.UNSUPPORTED,
+    strict_json_schema=CapabilityStatus.UNSUPPORTED,
+)
+
+_GROQ_PLANNER_JSON_MODE = PlannerOutputCapabilities(
+    json_mode=CapabilityStatus.SUPPORTED,
+)
+
+_QWEN_PLANNER_JSON_MODE = PlannerOutputCapabilities(
+    json_mode=CapabilityStatus.SUPPORTED,
 )
 
 # ---------------------------------------------------------------------------
@@ -542,6 +574,9 @@ PROVIDERS: tuple[ProviderSpec, ...] = (
         default_api_base="https://ark.cn-beijing.volces.com/api/v3",
         thinking_style="thinking_type",
         supports_max_completion_tokens=True,
+        planner_output_api_model_rules=(
+            ("chat_completions", "doubao-seed-2-1-pro-260915", _VOLCENGINE_PLANNER_JSON_MODE),
+        ),
     ),
 
     # VolcEngine Coding Plan (火山引擎 Coding Plan): same key as volcengine
@@ -598,6 +633,7 @@ PROVIDERS: tuple[ProviderSpec, ...] = (
         request_apis=("anthropic_messages",),
         display_name="Anthropic",
         backend="anthropic",
+        planner_output_unsupported_schema_keywords=("minLength", "maxLength"),
         supports_prompt_caching=True,
         planner_output_model_rules=(
             ("claude-opus-4-5", _ANTHROPIC_PLANNER_SCHEMA),
@@ -619,6 +655,7 @@ PROVIDERS: tuple[ProviderSpec, ...] = (
         request_apis=("chat_completions", "responses"),
         display_name="OpenAI",
         backend="openai_compat",
+        planner_output_unsupported_schema_keywords=("minLength", "maxLength"),
         supports_max_completion_tokens=True,
         planner_output_model_rules=(
             # Models with strict JSON Schema support
@@ -771,6 +808,11 @@ PROVIDERS: tuple[ProviderSpec, ...] = (
         backend="openai_compat",
         default_api_base="https://api.deepseek.com",
         thinking_style="thinking_type",
+        planner_output_api_model_rules=(
+            ("chat_completions", "deepseek-v4-flash", _DEEPSEEK_PLANNER_JSON_MODE),
+            ("chat_completions", "deepseek-v4-pro", _DEEPSEEK_PLANNER_JSON_MODE),
+            ("chat_completions", "deepseek-flash", _DEEPSEEK_PLANNER_JSON_MODE),
+        ),
         responses=ResponsesCapabilities(
             models=(
                 "deepseek-v4-flash",
@@ -792,6 +834,9 @@ PROVIDERS: tuple[ProviderSpec, ...] = (
         default_api_base="https://generativelanguage.googleapis.com/v1beta/openai/",
         planner_output_model_rules=(
             ("gemini-", _GEMINI_PLANNER_SCHEMA),
+        ),
+        planner_output_unsupported_schema_keywords=(
+            "minLength", "maxLength", "pattern",
         ),
     ),
     # Zhipu (智谱): OpenAI-compatible at open.bigmodel.cn
@@ -815,6 +860,11 @@ PROVIDERS: tuple[ProviderSpec, ...] = (
         backend="openai_compat",
         default_api_base="https://dashscope.aliyuncs.com/compatible-mode/v1",
         thinking_style="enable_thinking",
+        planner_output_api_model_rules=(
+            ("chat_completions", "qwen4-max", _QWEN_PLANNER_JSON_MODE),
+            ("chat_completions", "qwen3.8-flash", _QWEN_PLANNER_JSON_MODE),
+            ("chat_completions", "qwen3.7-plus", _QWEN_PLANNER_JSON_MODE),
+        ),
     ),
     # ModelScope (魔搭社区): OpenAI-compatible API
     ProviderSpec(
@@ -894,6 +944,14 @@ PROVIDERS: tuple[ProviderSpec, ...] = (
         display_name="Mistral",
         backend="openai_compat",
         default_api_base="https://api.mistral.ai/v1",
+        planner_output_api_model_rules=(
+            ("chat_completions", "codestral-mamba", _MISTRAL_PLANNER_JSON_UNSUPPORTED),
+            ("chat_completions", "mistral-", _MISTRAL_PLANNER_JSON_MODE),
+            ("chat_completions", "magistral-", _MISTRAL_PLANNER_JSON_MODE),
+            ("chat_completions", "ministral-", _MISTRAL_PLANNER_JSON_MODE),
+            ("chat_completions", "codestral-", _MISTRAL_PLANNER_JSON_MODE),
+            ("chat_completions", "devstral-", _MISTRAL_PLANNER_JSON_MODE),
+        ),
         reasoning_effort_remap=(
             ("minimal", "none"),
             ("low", "none"),
@@ -1033,6 +1091,9 @@ PROVIDERS: tuple[ProviderSpec, ...] = (
         display_name="Groq",
         backend="openai_compat",
         default_api_base="https://api.groq.com/openai/v1",
+        planner_output_api_capabilities=PlannerOutputAPICapabilities(
+            chat_completions=_GROQ_PLANNER_JSON_MODE,
+        ),
     ),
     # AssemblyAI: voice transcription only. It appears in provider settings so
     # users can manage credentials, but WebUI excludes it from chat model pickers.

@@ -41,9 +41,9 @@ class TestDAGPlannerTool(unittest.IsolatedAsyncioTestCase):
             ),
             patch(
                 "nanobot.planner.workflow.DAGWorkflow",
-            ) as MockWorkflow,
+            ) as mock_workflow,
         ):
-            MockWorkflow.return_value.run = AsyncMock(
+            mock_workflow.return_value.run = AsyncMock(
                 return_value=workflow_result,
             )
 
@@ -56,7 +56,7 @@ class TestDAGPlannerTool(unittest.IsolatedAsyncioTestCase):
             workflow_result,
         )
 
-        MockWorkflow.return_value.run.assert_awaited_once_with(
+        mock_workflow.return_value.run.assert_awaited_once_with(
             {
                 "goal": "开发博客系统",
                 "original_user_text": self.original_user_text,
@@ -79,9 +79,9 @@ class TestDAGPlannerTool(unittest.IsolatedAsyncioTestCase):
             ),
             patch(
                 "nanobot.planner.workflow.DAGWorkflow",
-            ) as MockWorkflow,
+            ) as mock_workflow,
         ):
-            MockWorkflow.return_value.run = AsyncMock(
+            mock_workflow.return_value.run = AsyncMock(
                 return_value={
                     "terminal_results": [],
                     "process_results": [],
@@ -93,7 +93,7 @@ class TestDAGPlannerTool(unittest.IsolatedAsyncioTestCase):
                 goal="开发博客系统",
             )
 
-        MockWorkflow.return_value.run.assert_awaited_once_with(
+        mock_workflow.return_value.run.assert_awaited_once_with(
             {
                 "goal": "开发博客系统",
             },
@@ -115,9 +115,9 @@ class TestDAGPlannerTool(unittest.IsolatedAsyncioTestCase):
             ),
             patch(
                 "nanobot.planner.workflow.DAGWorkflow",
-            ) as MockWorkflow,
+            ) as mock_workflow,
         ):
-            MockWorkflow.return_value.run = AsyncMock(
+            mock_workflow.return_value.run = AsyncMock(
                 return_value={
                     "terminal_results": [],
                     "process_results": [],
@@ -129,7 +129,7 @@ class TestDAGPlannerTool(unittest.IsolatedAsyncioTestCase):
                 goal="开发博客系统",
             )
 
-        MockWorkflow.return_value.run.assert_awaited_once_with(
+        mock_workflow.return_value.run.assert_awaited_once_with(
             {
                 "goal": "开发博客系统",
             },
@@ -146,9 +146,9 @@ class TestDAGPlannerTool(unittest.IsolatedAsyncioTestCase):
             ),
             patch(
                 "nanobot.planner.workflow.DAGWorkflow",
-            ) as MockWorkflow,
+            ) as mock_workflow,
         ):
-            MockWorkflow.return_value.run = AsyncMock(
+            mock_workflow.return_value.run = AsyncMock(
                 side_effect=RuntimeError("DAG 工作流执行失败"),
             )
 
@@ -220,9 +220,9 @@ class TestDAGPlannerTool(unittest.IsolatedAsyncioTestCase):
             ),
             patch(
                 "nanobot.planner.workflow.DAGWorkflow",
-            ) as MockWorkflow,
+            ) as mock_workflow,
         ):
-            MockWorkflow.return_value.run = AsyncMock(
+            mock_workflow.return_value.run = AsyncMock(
                 return_value={
                     "terminal_results": [],
                     "process_results": [],
@@ -238,7 +238,7 @@ class TestDAGPlannerTool(unittest.IsolatedAsyncioTestCase):
             "original_user_text": self.original_user_text,
         }
 
-        MockWorkflow.return_value.run.assert_awaited_once_with(
+        mock_workflow.return_value.run.assert_awaited_once_with(
             expected,
             self.runtime,
         )

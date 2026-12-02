@@ -1,7 +1,7 @@
 
 import re
-from typing import Any
 from copy import deepcopy
+from typing import Any
 
 _NON_WHITESPACE_PATTERN = r".*\S.*"
 SUPPORTED_PARAMETER_SCHEMA_KEYWORDS = {

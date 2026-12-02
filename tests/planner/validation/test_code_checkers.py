@@ -4,8 +4,8 @@ from pathlib import Path
 
 from nanobot.planner.models import AcceptanceCriterion
 from nanobot.planner.validation.checkers.code import (
-    PythonSyntaxChecker,
     JsonValidChecker,
+    PythonSyntaxChecker,
 )
 
 

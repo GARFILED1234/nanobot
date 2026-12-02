@@ -1,5 +1,7 @@
-from .models import Task,TaskStatus
 from collections import deque
+
+from .models import Task, TaskStatus
+
 
 class TaskGraph:
     def __init__(self):

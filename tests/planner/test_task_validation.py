@@ -5,18 +5,18 @@ from pathlib import Path
 
 from nanobot.planner.models import AcceptanceCriterion, CriterionResult
 from nanobot.planner.validation.base import Checker
-from nanobot.planner.validation.registry import CheckerRegistry, create_default_registry
-from nanobot.planner.validation.validator import TaskResultValidator
+from nanobot.planner.validation.checkers.code import (
+    JsonValidChecker,
+    PythonSyntaxChecker,
+)
 from nanobot.planner.validation.checkers.file_system import (
     MAX_FILE_SIZE,
     DirectoryExistsChecker,
     FileContainsChecker,
     FileExistsChecker,
 )
-from nanobot.planner.validation.checkers.code import (
-    JsonValidChecker,
-    PythonSyntaxChecker,
-)
+from nanobot.planner.validation.registry import CheckerRegistry, create_default_registry
+from nanobot.planner.validation.validator import TaskResultValidator
 
 
 class TestCheckerRegistry(unittest.TestCase):

@@ -8,7 +8,6 @@ from nanobot.config.schema import Config
 from nanobot.planner.planner import Planner
 from nanobot.providers.factory import build_provider_snapshot
 
-
 LIVE_PROVIDERS = [
     ("openai", "OPENAI_API_KEY", "NANOBOT_LIVE_OPENAI_MODEL", "gpt-4.1"),
     (
