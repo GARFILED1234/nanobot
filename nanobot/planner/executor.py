@@ -80,52 +80,71 @@ class DAGExecutor:
         return result
 
     async def execute(self):
-        while(True):
-            to_cancel_task = self.graph.mark_blocked_tasks()
-            for t in to_cancel_task:
-                await self.cancel_task(t)
-                self.running_tasks.pop(t.task_id, None)
-            over,ready_tasks=self.graph.get_ready_tasks()
-            if over:
-                break
-            i=0
-            available=self.max_concurrency-len(self.running_tasks)
-            available = min(available, len(ready_tasks))
-            while(i<available):
-                t=ready_tasks[i]
-                async_task = asyncio.create_task(self._execute_one(t))
-                self.running_tasks[t.task_id] = async_task
-                i+=1
-            if not ready_tasks and not self.running_tasks and not over:
-                raise RuntimeError("DAG 调度停滞：存在未完成任务，但没有可执行或运行中的任务")
-            if self.running_tasks:
-                done, pending = await asyncio.wait(
-                    self.running_tasks.values(),
-                    return_when=asyncio.FIRST_COMPLETED,
+        try:
+            while(True):
+                to_cancel_task = self.graph.mark_blocked_tasks()
+                for t in to_cancel_task:
+                    await self.cancel_task(t)
+                    self.running_tasks.pop(t.task_id, None)
+                over,ready_tasks=self.graph.get_ready_tasks()
+                if over:
+                    break
+                i=0
+                available=self.max_concurrency-len(self.running_tasks)
+                available = min(available, len(ready_tasks))
+                while(i<available):
+                    t=ready_tasks[i]
+                    async_task = asyncio.create_task(self._execute_one(t))
+                    self.running_tasks[t.task_id] = async_task
+                    i+=1
+                if not ready_tasks and not self.running_tasks and not over:
+                    raise RuntimeError("DAG 调度停滞：存在未完成任务，但没有可执行或运行中的任务")
+                if self.running_tasks:
+                    done, pending = await asyncio.wait(
+                        self.running_tasks.values(),
+                        return_when=asyncio.FIRST_COMPLETED,
+                    )
+                    for async_task in done:
+                        task_id = None
+                        for key, running_task in list(self.running_tasks.items()):
+                            if running_task is async_task:
+                                task_id = key
+                                del self.running_tasks[key]
+                                break
+                        if task_id is None:
+                            continue
+                        task = self.graph.get_task(task_id)
+                        try:
+                            async_task.result()
+                        except asyncio.CancelledError:
+                            pass
+                        except Exception as err:
+                            task.error = str(err)
+                            if task.retry_count < task.max_retries:
+                                task.retry_count += 1
+                                task.status = TaskStatus.PENDING
+                                task.completed_at = None
+                            else:
+                                task.status = TaskStatus.FAILED
+                                task.completed_at = datetime.now()
+        except asyncio.CancelledError:
+            running_items = list(self.running_tasks.items())
+            for _, async_task in running_items:
+                if not async_task.done():
+                    async_task.cancel()
+            if running_items:
+                await asyncio.gather(
+                    *(async_task for _, async_task in running_items),
+                    return_exceptions=True,
                 )
-                for async_task in done:
-                    task_id = None
-                    for key, running_task in list(self.running_tasks.items()):
-                        if running_task is async_task:
-                            task_id = key
-                            del self.running_tasks[key]
-                            break
-                    if task_id is None:
-                        continue
-                    task = self.graph.get_task(task_id)
-                    try:
-                        async_task.result()
-                    except asyncio.CancelledError:
-                        pass
-                    except Exception as err:
-                        task.error = str(err)
-                        if task.retry_count < task.max_retries:
-                            task.retry_count += 1
-                            task.status = TaskStatus.PENDING
-                            task.completed_at = None
-                        else:
-                            task.status = TaskStatus.FAILED
-                            task.completed_at = datetime.now()
+            for task_id, _ in running_items:
+                task = self.graph.get_task(task_id)
+                task.status = TaskStatus.CANCELLED
+                task.validation_status = ValidationStatus.NOT_CHECKED
+                task.validation_result = None
+                task.completed_at = datetime.now()
+            self.running_tasks.clear()
+            raise
 
 
 

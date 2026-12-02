@@ -1,12 +1,14 @@
 
+import asyncio
 import unittest
-from unittest.mock import ANY, AsyncMock, patch
-
-from nanobot.planner.workflow import DAGWorkflow
-from nanobot.planner.graph import TaskGraph
-from nanobot.planner.models import Task, TaskStatus
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import ANY, AsyncMock, patch
+
+from nanobot.planner.graph import TaskGraph
+from nanobot.planner.models import Task, TaskStatus
+from nanobot.planner.workflow import DAGWorkflow
+
 
 class TestDAGWorkflow(unittest.IsolatedAsyncioTestCase):
 
@@ -220,6 +222,38 @@ class TestDAGWorkflow(unittest.IsolatedAsyncioTestCase):
     workspace_root=self.manager.workspace,
     max_concurrency=self.max_concurrency,
 )
+
+
+    async def test_run_executor_cancelled(self):
+        """Executor 被取消时，Workflow 应继续向上传递取消信号。"""
+
+        graph = TaskGraph()
+        graph.add_task(Task("T1", "设计数据库"))
+
+        with (
+            patch(
+                "nanobot.planner.workflow.Planner",
+            ) as MockPlanner,
+            patch(
+                "nanobot.planner.workflow.SubagentTaskExecutor",
+            ),
+            patch(
+                "nanobot.planner.workflow.DAGExecutor",
+            ) as MockDAGExecutor,
+        ):
+            MockPlanner.return_value.plan = AsyncMock(
+                return_value=graph,
+            )
+
+            MockDAGExecutor.return_value.execute = AsyncMock(
+                side_effect=asyncio.CancelledError,
+            )
+
+            with self.assertRaises(asyncio.CancelledError):
+                await self.workflow.run(
+                    self.paras,
+                    self.runtime,
+                )
 
             MockDAGExecutor.return_value.execute.assert_awaited_once()
 

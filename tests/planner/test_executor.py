@@ -6,7 +6,12 @@ from unittest.mock import Mock
 
 from nanobot.planner.executor import DAGExecutor
 from nanobot.planner.graph import TaskGraph
-from nanobot.planner.models import AcceptanceCriterion, Task, TaskStatus
+from nanobot.planner.models import (
+    AcceptanceCriterion,
+    Task,
+    TaskStatus,
+    ValidationStatus,
+)
 from nanobot.planner.validation.registry import create_default_registry
 from nanobot.planner.validation.validator import TaskResultValidator
 
@@ -523,6 +528,63 @@ class TestDAGExecutor(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(task3.done())
 
         # 检查运行任务映射清空
+        self.assertEqual(executor.running_tasks, {})
+
+    async def test_cancel_executor_cancels_all_running_tasks(self):
+        graph = TaskGraph()
+
+        t1 = Task(task_id="T1", description="任务1")
+        t2 = Task(task_id="T2", description="任务2")
+
+        graph.add_task(t1)
+        graph.add_task(t2)
+
+        started = set()
+        cancelled = set()
+        both_started = asyncio.Event()
+
+        async def execute_task(task):
+            started.add(task.task_id)
+
+            if len(started) == 2:
+                both_started.set()
+
+            try:
+                await asyncio.Event().wait()
+            finally:
+                cancelled.add(task.task_id)
+
+        executor = self._make_executor(
+            graph=graph,
+            execute_task=execute_task,
+            max_concurrency=2,
+        )
+
+        executor_task = asyncio.create_task(executor.execute())
+
+        # 确保两个子任务都已开始执行
+        await both_started.wait()
+
+        # 从外部取消整个 Executor
+        executor_task.cancel()
+
+        with self.assertRaises(asyncio.CancelledError):
+            await executor_task
+
+        # 两个子任务都应该收到取消信号并退出
+        self.assertEqual(cancelled, {"T1", "T2"})
+
+        # 两个任务的状态都应该是 CANCELLED
+        for task in [t1, t2]:
+            self.assertEqual(task.status, TaskStatus.CANCELLED)
+            self.assertEqual(
+                task.validation_status,
+                ValidationStatus.NOT_CHECKED,
+            )
+            self.assertIsNone(task.validation_result)
+            self.assertIsNotNone(task.completed_at)
+
+        # Executor 应该清空运行任务映射
         self.assertEqual(executor.running_tasks, {})
 
     def _make_executor(self, *, graph, execute_task, max_concurrency=3):
