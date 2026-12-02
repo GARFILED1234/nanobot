@@ -3,9 +3,6 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
 
-from enum import Enum
-from typing import Any
-
 
 class CapabilityStatus(str, Enum):
     """Status of a model capability."""
