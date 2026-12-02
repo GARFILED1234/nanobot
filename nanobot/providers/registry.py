@@ -171,6 +171,9 @@ class ProviderSpec:
     # wire to keep thinking-mode history intact.
     strip_history_reasoning_content: bool = False
 
+    # JSON Schema keywords rejected by this provider's structured-output API.
+    planner_output_unsupported_schema_keywords: tuple[str, ...] = ()
+
     planner_output_capabilities: PlannerOutputCapabilities = field(
         default_factory=PlannerOutputCapabilities
     )
@@ -625,6 +628,7 @@ PROVIDERS: tuple[ProviderSpec, ...] = (
         request_apis=("anthropic_messages",),
         display_name="Anthropic",
         backend="anthropic",
+        planner_output_unsupported_schema_keywords=("minLength", "maxLength"),
         supports_prompt_caching=True,
         planner_output_model_rules=(
             ("claude-opus-4-5", _ANTHROPIC_PLANNER_SCHEMA),
@@ -646,6 +650,7 @@ PROVIDERS: tuple[ProviderSpec, ...] = (
         request_apis=("chat_completions", "responses"),
         display_name="OpenAI",
         backend="openai_compat",
+        planner_output_unsupported_schema_keywords=("minLength", "maxLength"),
         supports_max_completion_tokens=True,
         planner_output_model_rules=(
             # Models with strict JSON Schema support
@@ -823,6 +828,9 @@ PROVIDERS: tuple[ProviderSpec, ...] = (
         planner_output_model_rules=(
             ("gemini-", _GEMINI_PLANNER_SCHEMA),
         ),
+        planner_output_unsupported_schema_keywords=(
+            "minLength", "maxLength", "pattern",
+        ),
     ),
     # Zhipu (智谱): OpenAI-compatible at open.bigmodel.cn
     ProviderSpec(
@@ -847,8 +855,11 @@ PROVIDERS: tuple[ProviderSpec, ...] = (
         thinking_style="enable_thinking",
         planner_output_api_model_rules=(
             ("chat_completions", "qwen4-max", _QWEN_PLANNER_JSON_MODE),
-            ("chat_completions", "qwen3.8-", _QWEN_PLANNER_JSON_MODE),
-            ("chat_completions", "qwen3.7-", _QWEN_PLANNER_JSON_MODE),
+            ("chat_completions", "qwen3.8-max", _QWEN_PLANNER_JSON_MODE),
+            ("chat_completions", "qwen3.8-flash", _QWEN_PLANNER_JSON_MODE),
+            ("chat_completions", "qwen3.7-max", _QWEN_PLANNER_JSON_MODE),
+            ("chat_completions", "qwen3.7-plus", _QWEN_PLANNER_JSON_MODE),
+            ("chat_completions", "qwen3.7-flash", _QWEN_PLANNER_JSON_MODE),
         ),
     ),
     # ModelScope (魔搭社区): OpenAI-compatible API
