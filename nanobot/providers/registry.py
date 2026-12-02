@@ -342,19 +342,12 @@ _MISTRAL_PLANNER_JSON_UNSUPPORTED = PlannerOutputCapabilities(
     strict_json_schema=CapabilityStatus.UNSUPPORTED,
 )
 
-_MISTRAL_PLANNER_JSON_UNSUPPORTED = PlannerOutputCapabilities(
-    json_mode=CapabilityStatus.UNSUPPORTED,
-    json_schema=CapabilityStatus.UNSUPPORTED,
-    strict_json_schema=CapabilityStatus.UNSUPPORTED,
-)
-
 _GROQ_PLANNER_JSON_MODE = PlannerOutputCapabilities(
     json_mode=CapabilityStatus.SUPPORTED,
 )
 
 _QWEN_PLANNER_JSON_MODE = PlannerOutputCapabilities(
     json_mode=CapabilityStatus.SUPPORTED,
-    json_schema=CapabilityStatus.SUPPORTED,
 )
 
 # ---------------------------------------------------------------------------
