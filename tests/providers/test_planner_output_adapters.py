@@ -1,5 +1,9 @@
 
 from dataclasses import replace
+
+import pytest
+
+from nanobot.providers.anthropic_provider import AnthropicProvider
 from nanobot.providers.capabilities import (
     CapabilityStatus,
     PlannerOutputAPICapabilities,
@@ -8,7 +12,6 @@ from nanobot.providers.capabilities import (
 )
 from nanobot.providers.openai_compat_provider import OpenAICompatProvider
 from nanobot.providers.registry import PROVIDERS
-import pytest
 
 
 def _openai_provider() -> OpenAICompatProvider:
