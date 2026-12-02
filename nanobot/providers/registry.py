@@ -929,7 +929,9 @@ PROVIDERS: tuple[ProviderSpec, ...] = (
         display_name="Mistral",
         backend="openai_compat",
         default_api_base="https://api.mistral.ai/v1",
-        planner_output_capabilities=_MISTRAL_PLANNER_JSON_MODE,
+        planner_output_api_capabilities=PlannerOutputAPICapabilities(
+            chat_completions=_MISTRAL_PLANNER_JSON_MODE,
+        ),
         reasoning_effort_remap=(
             ("minimal", "none"),
             ("low", "none"),
