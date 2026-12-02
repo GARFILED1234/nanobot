@@ -53,23 +53,28 @@ class PlannerOutputRequest:
 def adapt_planner_output_schema(
     provider_name: str,
     schema: dict[str, Any],
+    unsupported_keywords: tuple[str, ...] | set[str] | None = None,
 ) -> dict[str, Any]:
-    """Adapt a Planner JSON Schema to a provider's supported subset."""
+    """Remove only schema keywords declared unsupported by this provider.
+
+    The optional provider-name defaults preserve backwards compatibility for
+    callers outside the registry. ProviderSpec declarations take precedence.
+    """
     provider_name = provider_name.lower()
-    unsupported_keywords: set[str] = set()
-    if provider_name in {"openai", "anthropic"}:
-        unsupported_keywords = {"minLength", "maxLength"}
-    elif provider_name == "gemini":
-        unsupported_keywords = {
-            "minLength",
-            "maxLength",
-            "pattern",
-        }
+    if unsupported_keywords is None:
+        if provider_name in {"openai", "anthropic"}:
+            unsupported_keywords = ("minLength", "maxLength")
+        elif provider_name == "gemini":
+            unsupported_keywords = ("minLength", "maxLength", "pattern")
+        else:
+            unsupported_keywords = ()
+
+    unsupported = set(unsupported_keywords)
     adapted_schema = deepcopy(schema)
 
     def remove_unsupported(node: Any) -> None:
         if isinstance(node, dict):
-            for keyword in unsupported_keywords:
+            for keyword in unsupported:
                 node.pop(keyword, None)
 
             for value in node.values():
