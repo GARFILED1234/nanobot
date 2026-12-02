@@ -41,7 +41,8 @@ class TestDAGExecutorRetryState(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(self.temp_dir.cleanup)
         self.workspace_root = Path(self.temp_dir.name)
 
-    async def test_retry_start_resets_previous_validation_state(self):
+
+    async def test_retry_start_preserves_previous_validation_state(self):
         graph = TaskGraph()
         task = Task("T1", "需要重试的任务", max_retries=2)
         graph.add_task(task)
@@ -53,8 +54,21 @@ class TestDAGExecutorRetryState(unittest.IsolatedAsyncioTestCase):
         async def execute_task(current_task):
             nonlocal execution_count
             execution_count += 1
+
             if execution_count == 1:
                 return "第一次执行结果"
+
+            # 第二次进入执行函数时，必须还能读取上一轮验收反馈。
+            self.assertEqual(
+                current_task.validation_status,
+                ValidationStatus.FAILED,
+            )
+            self.assertIsNotNone(current_task.validation_result)
+            self.assertEqual(
+                current_task.validation_result.feedback,
+                ["文件验收失败"],
+            )
+
             retry_started.set()
             await release_retry.wait()
             return "第二次执行结果"
@@ -65,8 +79,10 @@ class TestDAGExecutorRetryState(unittest.IsolatedAsyncioTestCase):
             validator=validator,
             workspace_root=self.workspace_root,
         )
+
         with self.assertRaisesRegex(RuntimeError, "任务验收失败"):
             await executor._execute_one(task)
+
         self.assertEqual(task.status, TaskStatus.FAILED)
         self.assertEqual(task.validation_status, ValidationStatus.FAILED)
         self.assertIsNotNone(task.validation_result)
@@ -74,12 +90,17 @@ class TestDAGExecutorRetryState(unittest.IsolatedAsyncioTestCase):
         retry_task = asyncio.create_task(executor._execute_one(task))
         try:
             await asyncio.wait_for(retry_started.wait(), timeout=2)
+
             self.assertEqual(task.status, TaskStatus.RUNNING)
-            self.assertEqual(task.validation_status, ValidationStatus.NOT_CHECKED)
-            self.assertIsNone(task.validation_result)
+            self.assertEqual(
+                task.validation_status,
+                ValidationStatus.FAILED,
+            )
+            self.assertIsNotNone(task.validation_result)
         finally:
             release_retry.set()
             await asyncio.gather(retry_task, return_exceptions=True)
+
 
     async def test_validation_failure_exhaustion_records_error(self):
         graph = TaskGraph()

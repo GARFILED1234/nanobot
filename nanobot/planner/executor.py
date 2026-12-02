@@ -40,8 +40,6 @@ class DAGExecutor:
     async def _execute_one(self,task):
         try:
             task.status = TaskStatus.RUNNING
-            task.validation_status = ValidationStatus.NOT_CHECKED
-            task.validation_result = None
             if task.started_at is None:
                 task.started_at = datetime.now()
             result=await self.execute_task(task)
@@ -55,8 +53,6 @@ class DAGExecutor:
             task.status=TaskStatus.FAILED
             task.completed_at=datetime.now()
             task.error=str(err)
-            task.validation_status = ValidationStatus.NOT_CHECKED
-            task.validation_result = None
             raise
         task.result = result
         task.error = None
