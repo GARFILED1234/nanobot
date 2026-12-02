@@ -566,8 +566,8 @@ PROVIDERS: tuple[ProviderSpec, ...] = (
         default_api_base="https://ark.cn-beijing.volces.com/api/v3",
         thinking_style="thinking_type",
         supports_max_completion_tokens=True,
-        planner_output_model_rules=(
-            ("doubao-seed-2-1-pro-260915", _VOLCENGINE_PLANNER_JSON_MODE),
+        planner_output_api_model_rules=(
+            ("chat_completions", "doubao-seed-2-1-pro-260915", _VOLCENGINE_PLANNER_JSON_MODE),
         ),
     ),
 
@@ -798,8 +798,8 @@ PROVIDERS: tuple[ProviderSpec, ...] = (
         backend="openai_compat",
         default_api_base="https://api.deepseek.com",
         thinking_style="thinking_type",
-        planner_output_model_rules=(
-            ("deepseek-", _DEEPSEEK_PLANNER_JSON_MODE),
+        planner_output_api_model_rules=(
+            ("chat_completions", "deepseek-", _DEEPSEEK_PLANNER_JSON_MODE),
         ),
         responses=ResponsesCapabilities(
             models=(
@@ -845,10 +845,10 @@ PROVIDERS: tuple[ProviderSpec, ...] = (
         backend="openai_compat",
         default_api_base="https://dashscope.aliyuncs.com/compatible-mode/v1",
         thinking_style="enable_thinking",
-        planner_output_model_rules=(
-            ("qwen4-max", _QWEN_PLANNER_JSON_MODE),
-            ("qwen3.8-", _QWEN_PLANNER_JSON_MODE),
-            ("qwen3.7-", _QWEN_PLANNER_JSON_MODE),
+        planner_output_api_model_rules=(
+            ("chat_completions", "qwen4-max", _QWEN_PLANNER_JSON_MODE),
+            ("chat_completions", "qwen3.8-", _QWEN_PLANNER_JSON_MODE),
+            ("chat_completions", "qwen3.7-", _QWEN_PLANNER_JSON_MODE),
         ),
     ),
     # ModelScope (魔搭社区): OpenAI-compatible API
