@@ -590,7 +590,8 @@ class OpenAICompatProvider(LLMProvider):
             return "json_mode"
         return "plain_text"
 
-\n    def _build_chat_completions_output_format(
+
+    def _build_chat_completions_output_format(
         self,
         request: PlannerOutputRequest | None,
         model: str | None = None,
