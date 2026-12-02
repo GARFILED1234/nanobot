@@ -190,22 +190,22 @@ class TestAcceptanceCriteria(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.planner._parse_response(response)
 
-        def test_invalid_parameter_values_rejected(self):
-            invalid_values = [
-                None,
-                [],
-                123,
-                "",
-                "   ",
-            ]
+    def test_invalid_parameter_values_rejected(self):
+        invalid_values = [
+            None,
+            [],
+            123,
+            "",
+            "   ",
+        ]
 
-            for value in invalid_values:
-                with self.subTest(value=value):
-                    response = self._build_response(
-                        parameters={"path": value}
-                    )
-                    with self.assertRaises(ValueError):
-                        self.planner._parse_response(response)
+        for value in invalid_values:
+            with self.subTest(value=value):
+                response = self._build_response(
+                    parameters={"path": value}
+                )
+                with self.assertRaises(ValueError):
+                    self.planner._parse_response(response)
 
 
 if __name__ == "__main__":
