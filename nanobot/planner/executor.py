@@ -1,9 +1,11 @@
-from datetime import datetime
 import asyncio
+from datetime import datetime
 from pathlib import Path
-from .validation import TaskResultValidator
+
 from .graph import TaskGraph
-from .models import TaskStatus,ValidationStatus
+from .models import TaskStatus, ValidationStatus
+from .validation import TaskResultValidator
+
 
 class DAGExecutor:
     def __init__(
@@ -115,11 +117,12 @@ class DAGExecutor:
                         async_task.result()
                     except asyncio.CancelledError:
                         pass
-                    except Exception:
+                    except Exception as err:
+                        task.error = str(err)
                         if task.retry_count < task.max_retries:
                             task.retry_count += 1
                             task.status = TaskStatus.PENDING
-                            task.completed_at=None
+                            task.completed_at = None
                         else:
                             task.status = TaskStatus.FAILED
                             task.completed_at = datetime.now()

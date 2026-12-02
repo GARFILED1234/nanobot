@@ -1,15 +1,14 @@
 
-import unittest
 import asyncio
-from nanobot.planner.models import AcceptanceCriterion
-from nanobot.planner.models import Task, TaskStatus
-from nanobot.planner.graph import TaskGraph
-from nanobot.planner.executor import DAGExecutor
+import unittest
 from pathlib import Path
-from nanobot.planner.models import ValidationResult
-from nanobot.planner.validation.validator import TaskResultValidator
-from nanobot.planner.validation.validator import TaskResultValidator
+from unittest.mock import Mock
+
+from nanobot.planner.executor import DAGExecutor
+from nanobot.planner.graph import TaskGraph
+from nanobot.planner.models import AcceptanceCriterion, Task, TaskStatus
 from nanobot.planner.validation.registry import create_default_registry
+from nanobot.planner.validation.validator import TaskResultValidator
 
 
 class TestDAGExecutor(unittest.IsolatedAsyncioTestCase):
@@ -206,6 +205,44 @@ class TestDAGExecutor(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(t2.retry_count, 2)
 
+    async def test_validator_exception_retry_exhausted(self):
+        graph = TaskGraph()
+
+        task = Task(
+            task_id="T1",
+            description="测试验收器异常",
+            max_retries=1,
+        )
+        graph.add_task(task)
+
+        async def execute_task(task):
+            return "执行成功"
+
+        executor = self._make_executor(
+            graph=graph,
+            execute_task=execute_task,
+        )
+
+        executor.validator.validate = Mock(
+            side_effect=RuntimeError("模拟验收器内部异常")
+        )
+
+        await executor.execute()
+
+        self.assertEqual(
+            executor.validator.validate.call_count,
+            2,
+        )
+        self.assertEqual(task.retry_count, 1)
+        self.assertEqual(task.status, TaskStatus.FAILED)
+        self.assertEqual(
+            task.error,
+            "模拟验收器内部异常",
+        )
+        self.assertNotEqual(
+            task.validation_status.value,
+            "passed",
+        )
 
     async def test_max_concurrency_limit(self):
         graph = TaskGraph()

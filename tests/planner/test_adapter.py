@@ -1,15 +1,14 @@
 
-import unittest
 import asyncio
+import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from nanobot.agent.tools.base import ToolResult
-from nanobot.session.manager import SessionPolicy
-
 from nanobot.planner.adapter import SubagentTaskExecutor
-from nanobot.planner.models import Task
 from nanobot.planner.graph import TaskGraph
+from nanobot.planner.models import Task
+from nanobot.session.manager import SessionPolicy
 
 
 class TestSubagentTaskExecutor(unittest.IsolatedAsyncioTestCase):
@@ -322,6 +321,64 @@ class TestSubagentTaskExecutor(unittest.IsolatedAsyncioTestCase):
 
         manager.run_inline.assert_not_awaited()
 
+    async def test_execute_with_validation_failure_context(self):
+        from nanobot.planner.models import (
+            CriterionResult,
+            ValidationResult,
+            ValidationStatus,
+        )
+
+        manager = SimpleNamespace(
+            run_inline=AsyncMock(return_value="修复完成")
+        )
+
+        request_ctx = SimpleNamespace(
+            channel="cli",
+            chat_id="test-chat",
+            session_key="cli:test-chat",
+            message_id="msg-001",
+            runtime=object(),
+            turn_id="turn-001",
+            persist_session=True,
+            log_content=True,
+            original_user_text="开发一个应用",
+        )
+
+        task = Task(
+            task_id="T1",
+            description="创建应用文件",
+        )
+        task.result = "上一轮生成了错误的应用文件"
+        task.retry_count = 1
+        task.validation_status = ValidationStatus.FAILED
+        task.validation_result = ValidationResult(
+            passed=False,
+            feedback=["文件内容不符合要求"],
+            criterion_results=[
+                CriterionResult(
+                    criterion_id="C1",
+                    passed=False,
+                    feedback=["缺少 main 函数"],
+                )
+            ],
+        )
+
+        executor = SubagentTaskExecutor(manager, TaskGraph())
+
+        with patch(
+            "nanobot.planner.adapter.current_request_context",
+            return_value=request_ctx,
+        ):
+            await executor(task)
+
+        prompt = manager.run_inline.await_args.kwargs["task"]
+
+        self.assertIn("上一轮 Subagent 执行结果", prompt)
+        self.assertIn("上一轮生成了错误的应用文件", prompt)
+        self.assertIn("C1", prompt)
+        self.assertIn("缺少 main 函数", prompt)
+        self.assertIn("最小范围修改", prompt)
+        self.assertIn("不要擅自降低", prompt)
 
 if __name__ == "__main__":
     unittest.main()
