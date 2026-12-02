@@ -3,9 +3,10 @@ import json
 import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
+
+from nanobot.planner.output_schema import PLANNER_OUTPUT_JSON_SCHEMA
 from nanobot.planner.planner import Planner
 from nanobot.providers.capabilities import PlannerOutputRequest
-from nanobot.planner.output_schema import PLANNER_OUTPUT_JSON_SCHEMA
 
 
 class TestPlannerAutoRepair(unittest.IsolatedAsyncioTestCase):

@@ -1,8 +1,8 @@
 
 import unittest
 
-from nanobot.planner.models import Task, TaskStatus
 from nanobot.planner.graph import TaskGraph
+from nanobot.planner.models import Task, TaskStatus
 
 
 class TestTaskGraph(unittest.TestCase):

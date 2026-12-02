@@ -1,7 +1,9 @@
-from __future__ import annotations
-from typing import TYPE_CHECKING,Any
-from nanobot.agent.tools.base import Tool,  tool_parameters
-from nanobot.agent.tools.schema import  StringSchema, tool_parameters_schema,ArraySchema
+﻿from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
+from nanobot.agent.tools.base import Tool, tool_parameters
+from nanobot.agent.tools.schema import ArraySchema, StringSchema, tool_parameters_schema
 
 if TYPE_CHECKING:
     from nanobot.agent.subagent import SubagentManager
@@ -42,8 +44,8 @@ class DAGPlannerTool(Tool):
     def name(self) -> str:
         return "dag_planner"
 
-    
-    
+
+
     @property
     def description(self) -> str:
         return """用于将复杂目标拆分成具有依赖关系的子任务，并通过 Subagent 并行或按依赖顺序执行任务。
@@ -79,19 +81,15 @@ class DAGPlannerTool(Tool):
 """
 
     async def execute(self, **kwargs: Any) -> Any:
-        print("[DAGPlanner Debug] execute entered", flush=True)
-        print(f"[DAGPlanner Debug] kwargs: {kwargs!r}", flush=True)
-        from ...planner.workflow import DAGWorkflow
-        from nanobot.agent.tools.context import current_request_context
         import json
+
+        from nanobot.agent.tools.context import current_request_context
+
+        from ...planner.workflow import DAGWorkflow
         ctx=current_request_context()
-        print(f"[DAGPlanner Debug] request context: {ctx is not None}", flush=True)
-        print(
-            f"[DAGPlanner Debug] runtime available: {ctx is not None and ctx.runtime is not None}",
-            flush=True,
-        )
+
         if not ctx or not ctx.runtime:
-            raise RuntimeError("缺少当前请求的模型运行时") 
+            raise RuntimeError("缺少当前请求的模型运行时")
         runtime=ctx.runtime
         disabled_tools=kwargs.get("disabled_tools")
         if disabled_tools is not None:
@@ -111,7 +109,7 @@ class DAGPlannerTool(Tool):
         dag_workflow=DAGWorkflow(self._manager,self.max_concurrent_planner_tasks)
         result=await dag_workflow.run(paras,runtime)
         return json.dumps(result,ensure_ascii=False, indent=2)
-            
+
     @property
     def read_only(self)->bool:
         return False

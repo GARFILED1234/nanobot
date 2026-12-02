@@ -28,8 +28,8 @@ from nanobot.events import (
     RetryWaitEvent,
 )
 from nanobot.llm_usage.types import LLMUsage as LLMUsage
-from nanobot.providers.generation import GenerationSettings as GenerationSettings
 from nanobot.providers.capabilities import PlannerOutputCapabilities, PlannerOutputRequest
+from nanobot.providers.generation import GenerationSettings as GenerationSettings
 from nanobot.utils.helpers import sanitize_surrogates_deep
 
 if TYPE_CHECKING:

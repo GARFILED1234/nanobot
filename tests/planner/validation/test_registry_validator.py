@@ -5,7 +5,6 @@ from pathlib import Path
 from nanobot.planner.models import (
     AcceptanceCriterion,
     CriterionResult,
-    ValidationResult,
 )
 from nanobot.planner.validation.base import Checker
 from nanobot.planner.validation.registry import (

@@ -67,19 +67,19 @@ class TestDAGWorkflow(unittest.IsolatedAsyncioTestCase):
         with (
             patch(
                 "nanobot.planner.workflow.Planner",
-            ) as MockPlanner,
+            ) as mock_planner,
             patch(
                 "nanobot.planner.workflow.SubagentTaskExecutor",
-            ) as MockSubagentExecutor,
+            ) as mock_subagent_executor,
             patch(
                 "nanobot.planner.workflow.DAGExecutor",
-            ) as MockDAGExecutor,
+            ) as mock_dag_executor,
         ):
-            MockPlanner.return_value.plan = AsyncMock(
+            mock_planner.return_value.plan = AsyncMock(
                 return_value=graph,
             )
 
-            MockDAGExecutor.return_value.execute = AsyncMock(
+            mock_dag_executor.return_value.execute = AsyncMock(
                 side_effect=fake_execute,
             )
 
@@ -112,27 +112,27 @@ class TestDAGWorkflow(unittest.IsolatedAsyncioTestCase):
             },
         )
 
-        MockPlanner.assert_called_once_with(self.runtime)
+        mock_planner.assert_called_once_with(self.runtime)
 
-        MockPlanner.return_value.plan.assert_awaited_once_with(
+        mock_planner.return_value.plan.assert_awaited_once_with(
             self.paras,
         )
 
-        MockSubagentExecutor.assert_called_once_with(
+        mock_subagent_executor.assert_called_once_with(
             self.manager,
             graph,
             None,
         )
 
-        MockDAGExecutor.assert_called_once_with(
+        mock_dag_executor.assert_called_once_with(
     graph=graph,
-    execute_task=MockSubagentExecutor.return_value,
+    execute_task=mock_subagent_executor.return_value,
     validator=ANY,
     workspace_root=self.manager.workspace,
     max_concurrency=self.max_concurrency,
 )
 
-        MockDAGExecutor.return_value.execute.assert_awaited_once()
+        mock_dag_executor.return_value.execute.assert_awaited_once()
 
     async def test_run_planner_error(self):
         """Planner 规划失败：不应该创建执行组件。"""
@@ -140,15 +140,15 @@ class TestDAGWorkflow(unittest.IsolatedAsyncioTestCase):
         with (
             patch(
                 "nanobot.planner.workflow.Planner",
-            ) as MockPlanner,
+            ) as mock_planner,
             patch(
                 "nanobot.planner.workflow.SubagentTaskExecutor",
-            ) as MockSubagentExecutor,
+            ) as mock_subagent_executor,
             patch(
                 "nanobot.planner.workflow.DAGExecutor",
-            ) as MockDAGExecutor,
+            ) as mock_dag_executor,
         ):
-            MockPlanner.return_value.plan = AsyncMock(
+            mock_planner.return_value.plan = AsyncMock(
                 side_effect=RuntimeError("Planner 规划失败"),
             )
 
@@ -161,14 +161,14 @@ class TestDAGWorkflow(unittest.IsolatedAsyncioTestCase):
                     self.runtime,
                 )
 
-            MockPlanner.assert_called_once_with(self.runtime)
+            mock_planner.assert_called_once_with(self.runtime)
 
-            MockPlanner.return_value.plan.assert_awaited_once_with(
+            mock_planner.return_value.plan.assert_awaited_once_with(
                 self.paras,
             )
 
-            MockSubagentExecutor.assert_not_called()
-            MockDAGExecutor.assert_not_called()
+            mock_subagent_executor.assert_not_called()
+            mock_dag_executor.assert_not_called()
 
     async def test_run_executor_error(self):
         """DAGExecutor 调度失败：异常应该向上传播。"""
@@ -179,19 +179,19 @@ class TestDAGWorkflow(unittest.IsolatedAsyncioTestCase):
         with (
             patch(
                 "nanobot.planner.workflow.Planner",
-            ) as MockPlanner,
+            ) as mock_planner,
             patch(
                 "nanobot.planner.workflow.SubagentTaskExecutor",
-            ) as MockSubagentExecutor,
+            ) as mock_subagent_executor,
             patch(
                 "nanobot.planner.workflow.DAGExecutor",
-            ) as MockDAGExecutor,
+            ) as mock_dag_executor,
         ):
-            MockPlanner.return_value.plan = AsyncMock(
+            mock_planner.return_value.plan = AsyncMock(
                 return_value=graph,
             )
 
-            MockDAGExecutor.return_value.execute = AsyncMock(
+            mock_dag_executor.return_value.execute = AsyncMock(
                 side_effect=RuntimeError("DAG 调度失败"),
             )
 
@@ -204,20 +204,20 @@ class TestDAGWorkflow(unittest.IsolatedAsyncioTestCase):
                     self.runtime,
                 )
 
-            MockPlanner.return_value.plan.assert_awaited_once_with(
+            mock_planner.return_value.plan.assert_awaited_once_with(
                 self.paras,
             )
 
-            MockSubagentExecutor.assert_called_once_with(
+            mock_subagent_executor.assert_called_once_with(
                 self.manager,
                 graph,
                 None,
             )
 
 
-            MockDAGExecutor.assert_called_once_with(
+            mock_dag_executor.assert_called_once_with(
     graph=graph,
-    execute_task=MockSubagentExecutor.return_value,
+    execute_task=mock_subagent_executor.return_value,
     validator=ANY,
     workspace_root=self.manager.workspace,
     max_concurrency=self.max_concurrency,
@@ -233,19 +233,19 @@ class TestDAGWorkflow(unittest.IsolatedAsyncioTestCase):
         with (
             patch(
                 "nanobot.planner.workflow.Planner",
-            ) as MockPlanner,
+            ) as mock_planner,
             patch(
                 "nanobot.planner.workflow.SubagentTaskExecutor",
             ),
             patch(
                 "nanobot.planner.workflow.DAGExecutor",
-            ) as MockDAGExecutor,
+            ) as mock_dag_executor,
         ):
-            MockPlanner.return_value.plan = AsyncMock(
+            mock_planner.return_value.plan = AsyncMock(
                 return_value=graph,
             )
 
-            MockDAGExecutor.return_value.execute = AsyncMock(
+            mock_dag_executor.return_value.execute = AsyncMock(
                 side_effect=asyncio.CancelledError,
             )
 
@@ -255,7 +255,7 @@ class TestDAGWorkflow(unittest.IsolatedAsyncioTestCase):
                     self.runtime,
                 )
 
-            MockDAGExecutor.return_value.execute.assert_awaited_once()
+            mock_dag_executor.return_value.execute.assert_awaited_once()
 
     async def test_run_result_classification(self):
         """验证成功、失败、阻塞和取消任务的结果分类。"""
@@ -284,19 +284,19 @@ class TestDAGWorkflow(unittest.IsolatedAsyncioTestCase):
         with (
             patch(
                 "nanobot.planner.workflow.Planner",
-            ) as MockPlanner,
+            ) as mock_planner,
             patch(
                 "nanobot.planner.workflow.SubagentTaskExecutor",
             ),
             patch(
                 "nanobot.planner.workflow.DAGExecutor",
-            ) as MockDAGExecutor,
+            ) as mock_dag_executor,
         ):
-            MockPlanner.return_value.plan = AsyncMock(
+            mock_planner.return_value.plan = AsyncMock(
                 return_value=graph,
             )
 
-            MockDAGExecutor.return_value.execute = AsyncMock(
+            mock_dag_executor.return_value.execute = AsyncMock(
                 side_effect=fake_execute,
             )
 

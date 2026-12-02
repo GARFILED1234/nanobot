@@ -1,5 +1,6 @@
 import asyncio
 import copy
+from types import SimpleNamespace
 
 import pytest
 
@@ -12,8 +13,6 @@ from nanobot.providers.base import (
     ProviderCallContext,
     ProviderConversationState,
 )
-from types import SimpleNamespace
-
 from nanobot.providers.capabilities import PlannerOutputRequest
 from nanobot.providers.fallback_provider import FallbackProvider
 

@@ -1,7 +1,6 @@
 
 import tempfile
 import unittest
-import shutil
 from pathlib import Path
 
 from nanobot.planner.models import AcceptanceCriterion, CriterionResult

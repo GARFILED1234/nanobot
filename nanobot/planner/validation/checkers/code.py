@@ -1,10 +1,11 @@
 
-from pathlib import Path
-from ..base import Checker
-from ...models import AcceptanceCriterion, CriterionResult
-from .file_system import read_text_file
 import ast
 import json
+
+from ...models import CriterionResult
+from ..base import Checker
+from .file_system import read_text_file
+
 
 class PythonSyntaxChecker(Checker):
     def validate(self, criterion, workspace_root):

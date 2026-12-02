@@ -5,9 +5,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
-from nanobot.planner.planner import Planner
 from nanobot.planner.executor import DAGExecutor
 from nanobot.planner.models import TaskStatus, ValidationStatus
+from nanobot.planner.planner import Planner
 from nanobot.planner.validation import (
     TaskResultValidator,
     create_default_registry,
