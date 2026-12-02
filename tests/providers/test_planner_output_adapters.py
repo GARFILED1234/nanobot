@@ -458,3 +458,72 @@ def test_gemini_chat_completions_adapts_planner_schema(monkeypatch) -> None:
     # 适配不能修改 Planner 的原始 Schema。
     assert schema["properties"]["name"]["minLength"] == 1
     assert schema["properties"]["name"]["pattern"] == ".*\\S.*"
+
+@pytest.mark.parametrize(
+    ("provider_name", "model", "request_api", "expected"),
+    [
+        ("deepseek", "deepseek-v4-flash", "chat_completions", CapabilityStatus.SUPPORTED),
+        ("deepseek", "deepseek-v4-flash", "responses", CapabilityStatus.UNKNOWN),
+        ("dashscope", "qwen4-max", "chat_completions", CapabilityStatus.SUPPORTED),
+        ("dashscope", "qwen4-max", "responses", CapabilityStatus.UNKNOWN),
+        ("mistral", "mistral-large-latest", "chat_completions", CapabilityStatus.SUPPORTED),
+        ("mistral", "mistral-large-latest", "responses", CapabilityStatus.UNKNOWN),
+        ("groq", "llama-3.3-70b-versatile", "chat_completions", CapabilityStatus.SUPPORTED),
+        ("groq", "llama-3.3-70b-versatile", "responses", CapabilityStatus.UNKNOWN),
+    ],
+)
+def test_provider_json_mode_capabilities_are_api_scoped(
+    provider_name: str,
+    model: str,
+    request_api: str,
+    expected: CapabilityStatus,
+) -> None:
+    spec = next(item for item in PROVIDERS if item.name == provider_name)
+    capabilities = spec.planner_output_capabilities_for(model, request_api)
+    assert capabilities.json_mode == expected
+
+
+def test_qwen_unlisted_model_remains_unknown() -> None:
+    spec = next(item for item in PROVIDERS if item.name == "dashscope")
+    capabilities = spec.planner_output_capabilities_for(
+        "qwen3.5-plus",
+        "chat_completions",
+    )
+    assert capabilities == PlannerOutputCapabilities()
+
+
+def test_configured_schema_adapter_removes_only_declared_keywords() -> None:
+    from nanobot.providers.capabilities import adapt_planner_output_schema
+
+    schema = {
+        "type": "object",
+        "properties": {
+            "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 20,
+                "pattern": "^[a-z]+$",
+            },
+            "items": {
+                "type": "array",
+                "minItems": 1,
+                "items": {"type": "string"},
+            },
+        },
+        "required": ["name", "items"],
+        "additionalProperties": False,
+    }
+
+    adapted = adapt_planner_output_schema(
+        "custom",
+        schema,
+        unsupported_keywords=("pattern",),
+    )
+
+    assert "pattern" not in adapted["properties"]["name"]
+    assert adapted["properties"]["name"]["minLength"] == 1
+    assert adapted["properties"]["name"]["maxLength"] == 20
+    assert adapted["properties"]["items"]["minItems"] == 1
+    assert adapted["additionalProperties"] is False
+    # Adaptation must never mutate the shared source schema.
+    assert schema["properties"]["name"]["pattern"] == "^[a-z]+$"
