@@ -336,15 +336,17 @@ _MISTRAL_PLANNER_JSON_MODE = PlannerOutputCapabilities(
     json_mode=CapabilityStatus.SUPPORTED,
 )
 
+_MISTRAL_PLANNER_JSON_UNSUPPORTED = PlannerOutputCapabilities(
+    json_mode=CapabilityStatus.UNSUPPORTED,
+    json_schema=CapabilityStatus.UNSUPPORTED,
+    strict_json_schema=CapabilityStatus.UNSUPPORTED,
+)
+
 _GROQ_PLANNER_JSON_MODE = PlannerOutputCapabilities(
     json_mode=CapabilityStatus.SUPPORTED,
 )
 
 _QWEN_PLANNER_JSON_MODE = PlannerOutputCapabilities(
-    json_mode=CapabilityStatus.SUPPORTED,
-)
-
-_VOLCENGINE_PLANNER_JSON_MODE = PlannerOutputCapabilities(
     json_mode=CapabilityStatus.SUPPORTED,
 )
 
@@ -854,12 +856,9 @@ PROVIDERS: tuple[ProviderSpec, ...] = (
         default_api_base="https://dashscope.aliyuncs.com/compatible-mode/v1",
         thinking_style="enable_thinking",
         planner_output_api_model_rules=(
-            ("chat_completions", "qwen4-max", _QWEN_PLANNER_JSON_MODE),
             ("chat_completions", "qwen3.8-max", _QWEN_PLANNER_JSON_MODE),
-            ("chat_completions", "qwen3.8-flash", _QWEN_PLANNER_JSON_MODE),
             ("chat_completions", "qwen3.7-max", _QWEN_PLANNER_JSON_MODE),
             ("chat_completions", "qwen3.7-plus", _QWEN_PLANNER_JSON_MODE),
-            ("chat_completions", "qwen3.7-flash", _QWEN_PLANNER_JSON_MODE),
         ),
     ),
     # ModelScope (魔搭社区): OpenAI-compatible API
@@ -940,8 +939,13 @@ PROVIDERS: tuple[ProviderSpec, ...] = (
         display_name="Mistral",
         backend="openai_compat",
         default_api_base="https://api.mistral.ai/v1",
-        planner_output_api_capabilities=PlannerOutputAPICapabilities(
-            chat_completions=_MISTRAL_PLANNER_JSON_MODE,
+        planner_output_api_model_rules=(
+            ("chat_completions", "codestral-mamba", _MISTRAL_PLANNER_JSON_UNSUPPORTED),
+            ("chat_completions", "mistral-", _MISTRAL_PLANNER_JSON_MODE),
+            ("chat_completions", "magistral-", _MISTRAL_PLANNER_JSON_MODE),
+            ("chat_completions", "ministral-", _MISTRAL_PLANNER_JSON_MODE),
+            ("chat_completions", "codestral-", _MISTRAL_PLANNER_JSON_MODE),
+            ("chat_completions", "devstral-", _MISTRAL_PLANNER_JSON_MODE),
         ),
         reasoning_effort_remap=(
             ("minimal", "none"),
