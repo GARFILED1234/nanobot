@@ -33,6 +33,12 @@ from nanobot.providers.base import (
     resolve_stream_idle_timeout_s,
     tool_arguments_json_for_replay,
 )
+from nanobot.providers.capabilities import (
+    CapabilityStatus,
+    PlannerOutputCapabilities,
+    PlannerOutputRequest,
+    adapt_planner_output_schema,
+)
 from nanobot.providers.images import prepare_inline_images
 from nanobot.providers.model_api import (
     ModelAPICapabilities,
@@ -42,12 +48,6 @@ from nanobot.providers.model_api import (
     is_hosted_web_search_tool,
 )
 from nanobot.providers.openai_responses import ResponsesBackend, responses_state_matches
-from nanobot.providers.capabilities import (
-    CapabilityStatus,
-    PlannerOutputCapabilities,
-    PlannerOutputRequest,
-    adapt_planner_output_schema,
-)
 
 if TYPE_CHECKING:
     from openai import AsyncOpenAI as AsyncOpenAIType
@@ -590,8 +590,7 @@ class OpenAICompatProvider(LLMProvider):
             return "json_mode"
         return "plain_text"
 
-    
-    def _build_chat_completions_output_format(
+\n    def _build_chat_completions_output_format(
         self,
         request: PlannerOutputRequest | None,
         model: str | None = None,
