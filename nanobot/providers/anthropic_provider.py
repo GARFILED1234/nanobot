@@ -692,6 +692,10 @@ class AnthropicProvider(LLMProvider):
             "schema": adapt_planner_output_schema(
                 "anthropic",
                 planner_output_request.json_schema,
+                unsupported_keywords=(
+                    self._spec.planner_output_unsupported_schema_keywords
+                    if self._spec is not None else None
+                ),
             ),
         }
             kwargs["output_config"] = output_config
