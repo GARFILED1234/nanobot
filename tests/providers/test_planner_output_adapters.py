@@ -527,3 +527,35 @@ def test_configured_schema_adapter_removes_only_declared_keywords() -> None:
     assert adapted["additionalProperties"] is False
     # Adaptation must never mutate the shared source schema.
     assert schema["properties"]["name"]["pattern"] == "^[a-z]+$"
+
+
+def test_mistral_unsupported_model_exception_overrides_json_mode() -> None:
+    spec = next(item for item in PROVIDERS if item.name == "mistral")
+    capabilities = spec.planner_output_capabilities_for(
+        "codestral-mamba-latest",
+        "chat_completions",
+    )
+    assert capabilities.json_mode == CapabilityStatus.UNSUPPORTED
+
+
+@pytest.mark.parametrize(
+    ("provider_name", "model", "request_api"),
+    [
+        ("zhipu", "glm-4-flash", "chat_completions"),
+        ("zhipu", "glm-5", "chat_completions"),
+        ("modelscope", "Qwen/Qwen3-32B", "chat_completions"),
+        ("ollama", "llama3.3", "chat_completions"),
+        ("vllm", "Qwen3-32B", "chat_completions"),
+        ("openrouter", "deepseek/deepseek-chat", "chat_completions"),
+    ],
+)
+def test_unverified_provider_models_remain_unknown(
+    provider_name: str,
+    model: str,
+    request_api: str,
+) -> None:
+    spec = next(item for item in PROVIDERS if item.name == provider_name)
+    assert spec.planner_output_capabilities_for(
+        model,
+        request_api,
+    ) == PlannerOutputCapabilities()
