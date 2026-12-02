@@ -342,12 +342,19 @@ _MISTRAL_PLANNER_JSON_UNSUPPORTED = PlannerOutputCapabilities(
     strict_json_schema=CapabilityStatus.UNSUPPORTED,
 )
 
+_MISTRAL_PLANNER_JSON_UNSUPPORTED = PlannerOutputCapabilities(
+    json_mode=CapabilityStatus.UNSUPPORTED,
+    json_schema=CapabilityStatus.UNSUPPORTED,
+    strict_json_schema=CapabilityStatus.UNSUPPORTED,
+)
+
 _GROQ_PLANNER_JSON_MODE = PlannerOutputCapabilities(
     json_mode=CapabilityStatus.SUPPORTED,
 )
 
 _QWEN_PLANNER_JSON_MODE = PlannerOutputCapabilities(
     json_mode=CapabilityStatus.SUPPORTED,
+    json_schema=CapabilityStatus.SUPPORTED,
 )
 
 # ---------------------------------------------------------------------------
@@ -806,7 +813,9 @@ PROVIDERS: tuple[ProviderSpec, ...] = (
         default_api_base="https://api.deepseek.com",
         thinking_style="thinking_type",
         planner_output_api_model_rules=(
-            ("chat_completions", "deepseek-", _DEEPSEEK_PLANNER_JSON_MODE),
+            ("chat_completions", "deepseek-v4-flash", _DEEPSEEK_PLANNER_JSON_MODE),
+            ("chat_completions", "deepseek-v4-pro", _DEEPSEEK_PLANNER_JSON_MODE),
+            ("chat_completions", "deepseek-flash", _DEEPSEEK_PLANNER_JSON_MODE),
         ),
         responses=ResponsesCapabilities(
             models=(
@@ -857,6 +866,8 @@ PROVIDERS: tuple[ProviderSpec, ...] = (
         thinking_style="enable_thinking",
         planner_output_api_model_rules=(
             ("chat_completions", "qwen4-max", _QWEN_PLANNER_JSON_MODE),
+            ("chat_completions", "qwen3.8-flash", _QWEN_PLANNER_JSON_MODE),
+            ("chat_completions", "qwen3.7-plus", _QWEN_PLANNER_JSON_MODE),
         ),
     ),
     # ModelScope (魔搭社区): OpenAI-compatible API
