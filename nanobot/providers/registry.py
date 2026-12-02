@@ -856,9 +856,7 @@ PROVIDERS: tuple[ProviderSpec, ...] = (
         default_api_base="https://dashscope.aliyuncs.com/compatible-mode/v1",
         thinking_style="enable_thinking",
         planner_output_api_model_rules=(
-            ("chat_completions", "qwen3.8-max", _QWEN_PLANNER_JSON_MODE),
-            ("chat_completions", "qwen3.7-max", _QWEN_PLANNER_JSON_MODE),
-            ("chat_completions", "qwen3.7-plus", _QWEN_PLANNER_JSON_MODE),
+            ("chat_completions", "qwen4-max", _QWEN_PLANNER_JSON_MODE),
         ),
     ),
     # ModelScope (魔搭社区): OpenAI-compatible API
