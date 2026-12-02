@@ -2,7 +2,7 @@
 import asyncio
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from nanobot.planner.executor import DAGExecutor
 from nanobot.planner.graph import TaskGraph
@@ -585,6 +585,55 @@ class TestDAGExecutor(unittest.IsolatedAsyncioTestCase):
             self.assertIsNotNone(task.completed_at)
 
         # Executor 应该清空运行任务映射
+        self.assertEqual(executor.running_tasks, {})
+
+    async def test_cancel_executor_preserves_completed_task_status(self):
+        graph = TaskGraph()
+        t1 = Task(task_id="T1", description="已完成任务")
+        t2 = Task(task_id="T2", description="运行中任务")
+
+        graph.add_task(t1)
+        graph.add_task(t2)
+
+        t2_started = asyncio.Event()
+        wait_entered = asyncio.Event()
+
+        async def execute_task(task):
+            if task.task_id == "T1":
+                return "T1_result"
+
+            t2_started.set()
+            await asyncio.Event().wait()
+
+        executor = self._make_executor(
+            graph=graph,
+            execute_task=execute_task,
+            max_concurrency=2,
+        )
+
+        async def controlled_wait(tasks, return_when):
+            t1_task = executor.running_tasks["T1"]
+
+            await t2_started.wait()
+            await t1_task
+
+            wait_entered.set()
+            await asyncio.Event().wait()
+
+        with patch(
+            "nanobot.planner.executor.asyncio.wait",
+            side_effect=controlled_wait,
+        ):
+            executor_task = asyncio.create_task(executor.execute())
+
+            await asyncio.wait_for(wait_entered.wait(), timeout=3)
+            executor_task.cancel()
+
+            with self.assertRaises(asyncio.CancelledError):
+                await executor_task
+
+        self.assertEqual(t1.status, TaskStatus.COMPLETED)
+        self.assertEqual(t2.status, TaskStatus.CANCELLED)
         self.assertEqual(executor.running_tasks, {})
 
     def _make_executor(self, *, graph, execute_task, max_concurrency=3):

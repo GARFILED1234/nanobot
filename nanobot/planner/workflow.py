@@ -1,10 +1,12 @@
-from .executor import DAGExecutor
-from .planner import Planner
-from .models import TaskStatus,ValidationStatus
-from .adapter import SubagentTaskExecutor
-from .validation.validator import TaskResultValidator
-from .validation.registry import create_default_registry
 from nanobot.security.workspace_access import current_workspace_scope
+
+from .adapter import SubagentTaskExecutor
+from .executor import DAGExecutor
+from .models import TaskStatus, ValidationStatus
+from .planner import Planner
+from .validation.registry import create_default_registry
+from .validation.validator import TaskResultValidator
+
 
 class DAGWorkflow:
     def __init__(self,manager, max_concurrency):
@@ -13,8 +15,8 @@ class DAGWorkflow:
 
     async def run(self,paras, runtime):
         planner=Planner(runtime)
-        disabled_tools=paras.get("disabled_tools")
         graph=await planner.plan(paras)
+        disabled_tools=paras.get("disabled_tools")
         workspace_scope = current_workspace_scope()
         workspace_root = workspace_scope.project_path if workspace_scope is not None else self.manager.workspace
         execute_task=SubagentTaskExecutor(self.manager,graph,disabled_tools)

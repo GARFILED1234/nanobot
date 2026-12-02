@@ -137,7 +137,9 @@ class DAGExecutor:
                     *(async_task for _, async_task in running_items),
                     return_exceptions=True,
                 )
-            for task_id, _ in running_items:
+            for task_id, async_task in running_items:
+                if not async_task.cancelled():
+                    continue
                 task = self.graph.get_task(task_id)
                 task.status = TaskStatus.CANCELLED
                 task.validation_status = ValidationStatus.NOT_CHECKED
