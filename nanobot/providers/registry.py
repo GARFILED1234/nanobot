@@ -321,6 +321,30 @@ _GEMINI_PLANNER_SCHEMA = PlannerOutputCapabilities(
     strict_json_schema=CapabilityStatus.SUPPORTED,
 )
 
+# JSON mode is declared independently from JSON Schema support. These
+# capabilities are based on provider-published API documentation.
+_DEEPSEEK_PLANNER_JSON_MODE = PlannerOutputCapabilities(
+    json_mode=CapabilityStatus.SUPPORTED,
+    json_schema=CapabilityStatus.UNSUPPORTED,
+    strict_json_schema=CapabilityStatus.UNSUPPORTED,
+)
+
+_MISTRAL_PLANNER_JSON_MODE = PlannerOutputCapabilities(
+    json_mode=CapabilityStatus.SUPPORTED,
+)
+
+_GROQ_PLANNER_JSON_MODE = PlannerOutputCapabilities(
+    json_mode=CapabilityStatus.SUPPORTED,
+)
+
+_QWEN_PLANNER_JSON_MODE = PlannerOutputCapabilities(
+    json_mode=CapabilityStatus.SUPPORTED,
+)
+
+_VOLCENGINE_PLANNER_JSON_MODE = PlannerOutputCapabilities(
+    json_mode=CapabilityStatus.SUPPORTED,
+)
+
 # ---------------------------------------------------------------------------
 # PROVIDERS — the registry. Order = priority. Copy any entry as template.
 # ---------------------------------------------------------------------------
@@ -542,6 +566,9 @@ PROVIDERS: tuple[ProviderSpec, ...] = (
         default_api_base="https://ark.cn-beijing.volces.com/api/v3",
         thinking_style="thinking_type",
         supports_max_completion_tokens=True,
+        planner_output_model_rules=(
+            ("doubao-seed-2-1-pro-260915", _VOLCENGINE_PLANNER_JSON_MODE),
+        ),
     ),
 
     # VolcEngine Coding Plan (火山引擎 Coding Plan): same key as volcengine
@@ -771,6 +798,9 @@ PROVIDERS: tuple[ProviderSpec, ...] = (
         backend="openai_compat",
         default_api_base="https://api.deepseek.com",
         thinking_style="thinking_type",
+        planner_output_model_rules=(
+            ("deepseek-", _DEEPSEEK_PLANNER_JSON_MODE),
+        ),
         responses=ResponsesCapabilities(
             models=(
                 "deepseek-v4-flash",
@@ -815,6 +845,11 @@ PROVIDERS: tuple[ProviderSpec, ...] = (
         backend="openai_compat",
         default_api_base="https://dashscope.aliyuncs.com/compatible-mode/v1",
         thinking_style="enable_thinking",
+        planner_output_model_rules=(
+            ("qwen4-max", _QWEN_PLANNER_JSON_MODE),
+            ("qwen3.8-", _QWEN_PLANNER_JSON_MODE),
+            ("qwen3.7-", _QWEN_PLANNER_JSON_MODE),
+        ),
     ),
     # ModelScope (魔搭社区): OpenAI-compatible API
     ProviderSpec(
@@ -894,6 +929,7 @@ PROVIDERS: tuple[ProviderSpec, ...] = (
         display_name="Mistral",
         backend="openai_compat",
         default_api_base="https://api.mistral.ai/v1",
+        planner_output_capabilities=_MISTRAL_PLANNER_JSON_MODE,
         reasoning_effort_remap=(
             ("minimal", "none"),
             ("low", "none"),
@@ -1033,6 +1069,9 @@ PROVIDERS: tuple[ProviderSpec, ...] = (
         display_name="Groq",
         backend="openai_compat",
         default_api_base="https://api.groq.com/openai/v1",
+        planner_output_api_capabilities=PlannerOutputAPICapabilities(
+            chat_completions=_GROQ_PLANNER_JSON_MODE,
+        ),
     ),
     # AssemblyAI: voice transcription only. It appears in provider settings so
     # users can manage credentials, but WebUI excludes it from chat model pickers.
