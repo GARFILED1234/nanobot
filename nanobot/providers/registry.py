@@ -12,10 +12,16 @@ Every entry writes out all fields so you can copy-paste as a template.
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 from typing import Any, get_args
 
 from pydantic.alias_generators import to_snake
 
+from nanobot.providers.capabilities import (
+    CapabilityStatus,
+    PlannerOutputAPICapabilities,
+    PlannerOutputCapabilities,
+)
 from nanobot.providers.model_api import ModelAPICapabilities as ModelAPICapabilities
 from nanobot.providers.model_api import ProviderAPI as ProviderAPI
 from nanobot.providers.model_api import RequestAPI as RequestAPI
@@ -24,13 +30,6 @@ from nanobot.providers.model_api import hosted_web_search_enabled as hosted_web_
 from nanobot.providers.model_api import is_direct_openai_base as is_direct_openai_base
 from nanobot.providers.model_api import is_hosted_web_search_tool as is_hosted_web_search_tool
 from nanobot.providers.model_api import is_hosted_web_search_type as is_hosted_web_search_type
-
-from dataclasses import dataclass, field
-from nanobot.providers.capabilities import (
-    CapabilityStatus,
-    PlannerOutputCapabilities,
-    PlannerOutputAPICapabilities,
-)
 
 
 @dataclass(frozen=True)
@@ -326,6 +325,10 @@ _GEMINI_PLANNER_SCHEMA = PlannerOutputCapabilities(
 
 # JSON mode is declared independently from JSON Schema support. These
 # capabilities are based on provider-published API documentation.
+_VOLCENGINE_PLANNER_JSON_MODE = PlannerOutputCapabilities(
+    json_mode=CapabilityStatus.SUPPORTED,
+)
+
 _DEEPSEEK_PLANNER_JSON_MODE = PlannerOutputCapabilities(
     json_mode=CapabilityStatus.SUPPORTED,
     json_schema=CapabilityStatus.UNSUPPORTED,
