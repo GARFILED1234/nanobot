@@ -615,6 +615,10 @@ class OpenAICompatProvider(LLMProvider):
                 "schema": adapt_planner_output_schema(
                         self._spec.name if self._spec is not None else "",
                         request.json_schema,
+                        unsupported_keywords=(
+                            self._spec.planner_output_unsupported_schema_keywords
+                            if self._spec is not None else None
+                        ),
                     ),
                 "strict": mode == "strict_json_schema",
             },
@@ -644,6 +648,10 @@ class OpenAICompatProvider(LLMProvider):
             "schema": adapt_planner_output_schema(
                 self._spec.name if self._spec is not None else "",
                 request.json_schema,
+                unsupported_keywords=(
+                    self._spec.planner_output_unsupported_schema_keywords
+                    if self._spec is not None else None
+                ),
             ),
             "strict": mode == "strict_json_schema",
         }
