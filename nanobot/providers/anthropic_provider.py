@@ -11,13 +11,9 @@ import string
 from collections import deque
 from collections.abc import Awaitable, Callable, Iterable
 from typing import TYPE_CHECKING, Any, cast
+
 from loguru import logger
-from nanobot.providers.capabilities import (
-    CapabilityStatus,
-    PlannerOutputCapabilities,
-    PlannerOutputRequest,
-    adapt_planner_output_schema,
-)
+
 from nanobot.providers.base import (
     LLMProvider,
     LLMResponse,
@@ -26,6 +22,12 @@ from nanobot.providers.base import (
     ToolCallRequest,
     resolve_stream_idle_timeout_s,
     tool_arguments_object_for_replay,
+)
+from nanobot.providers.capabilities import (
+    CapabilityStatus,
+    PlannerOutputCapabilities,
+    PlannerOutputRequest,
+    adapt_planner_output_schema,
 )
 from nanobot.providers.images import prepare_message_images
 
