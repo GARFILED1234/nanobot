@@ -136,6 +136,97 @@ class TestPlannerOutputSchema(unittest.TestCase):
             pattern,
         )
 
+    def test_criterion_variant_supports_integer_and_boolean_parameters(self):
+        from nanobot.planner.output_schema import (
+            CRITERION_PARAMETER_SCHEMAS,
+            _criterion_variant,
+        )
+
+        CRITERION_PARAMETER_SCHEMAS["_test_extension"] = {
+            "count": {"type": "integer"},
+            "enabled": {"type": "boolean"},
+        }
+
+        try:
+            schema = _criterion_variant("_test_extension")
+            parameter_properties = schema["properties"]["parameters"]["properties"]
+
+            self.assertEqual(parameter_properties["count"]["type"], "integer")
+            self.assertEqual(parameter_properties["enabled"]["type"], "boolean")
+        finally:
+            CRITERION_PARAMETER_SCHEMAS.pop("_test_extension", None)
+
+    def test_validate_criterion_parameters_accepts_integer_and_boolean(self):
+        from nanobot.planner.output_schema import (
+            CRITERION_PARAMETER_SCHEMAS,
+            validate_criterion_parameters,
+        )
+
+        CRITERION_PARAMETER_SCHEMAS["_test_extension"] = {
+            "count": {"type": "integer"},
+            "enabled": {"type": "boolean"},
+        }
+
+        try:
+            validate_criterion_parameters(
+                "_test_extension",
+                {
+                    "count": 3,
+                    "enabled": True,
+                },
+            )
+        finally:
+            CRITERION_PARAMETER_SCHEMAS.pop("_test_extension", None)
+
+    def test_validate_criterion_parameters_rejects_wrong_types(self):
+        from nanobot.planner.output_schema import (
+            CRITERION_PARAMETER_SCHEMAS,
+            validate_criterion_parameters,
+        )
+
+        CRITERION_PARAMETER_SCHEMAS["_test_extension"] = {
+            "count": {"type": "integer"},
+            "enabled": {"type": "boolean"},
+        }
+
+        try:
+            invalid_parameters = [
+                {"count": "3", "enabled": True},
+                {"count": True, "enabled": True},
+                {"count": 3, "enabled": 1},
+            ]
+
+            for parameters in invalid_parameters:
+                with self.subTest(parameters=parameters):
+                    with self.assertRaises(ValueError):
+                        validate_criterion_parameters(
+                            "_test_extension",
+                            parameters,
+                        )
+        finally:
+            CRITERION_PARAMETER_SCHEMAS.pop("_test_extension", None)
+
+    def test_validate_criterion_parameters_rejects_unsupported_constraints(self):
+        from nanobot.planner.output_schema import (
+            CRITERION_PARAMETER_SCHEMAS,
+            validate_criterion_parameters,
+        )
+
+        CRITERION_PARAMETER_SCHEMAS["_test_extension"] = {
+            "count": {
+                "type": "integer",
+                "minimum": 1,
+            },
+        }
+
+        try:
+            with self.assertRaisesRegex(ValueError, "minimum"):
+                validate_criterion_parameters(
+                    "_test_extension",
+                    {"count": 3},
+                )
+        finally:
+            CRITERION_PARAMETER_SCHEMAS.pop("_test_extension", None)
 
 if __name__ == "__main__":
     unittest.main()

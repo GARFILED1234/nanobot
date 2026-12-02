@@ -10,7 +10,7 @@ class TaskGraph:
         if task_id in self.tasks:
             raise ValueError("当前任务已存在")
         self.tasks[task_id]=task
-            
+
     def get_task(self, task_id):
         self._is_task_exist(task_id)
         return self.tasks[task_id]
@@ -65,7 +65,7 @@ class TaskGraph:
             while visiting:
                 d=visiting.popleft()
                 if d in visited:
-                    continue      
+                    continue
                 d_task=self.get_task(d)
                 if d_task.status==TaskStatus.RUNNING:
                     to_cancel_task.append(d_task)
@@ -74,7 +74,7 @@ class TaskGraph:
                 visiting.extend(d_task.dependents)
                 visited.add(d)
         return to_cancel_task
-            
+
 
     def validate(self):
         is_checked=set()
@@ -113,5 +113,5 @@ class TaskGraph:
 
 
 
-    
+
 

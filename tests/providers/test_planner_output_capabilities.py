@@ -12,14 +12,39 @@ def _provider(name: str):
     return next(spec for spec in PROVIDERS if spec.name == name)
 
 
-def test_anthropic_default_capabilities_are_resolved() -> None:
-    capabilities = _provider("anthropic").planner_output_capabilities_for(
-        "claude-sonnet-4-6"
-    )
+def test_anthropic_supported_models_have_schema_capabilities() -> None:
+    spec = _provider("anthropic")
 
-    assert capabilities.json_mode == CapabilityStatus.UNSUPPORTED
-    assert capabilities.json_schema == CapabilityStatus.SUPPORTED
-    assert capabilities.strict_json_schema == CapabilityStatus.SUPPORTED
+    for model in (
+        "claude-opus-4-5",
+        "claude-opus-4-6",
+        "claude-opus-4-7",
+        "claude-opus-4-8",
+        "claude-opus-5-5",
+        "claude-sonnet-4-5",
+        "claude-sonnet-4-6",
+        "claude-sonnet-5",
+        "claude-haiku-4-5",
+    ):
+        capabilities = spec.planner_output_capabilities_for(model)
+
+        assert capabilities.json_mode == CapabilityStatus.UNSUPPORTED
+        assert capabilities.json_schema == CapabilityStatus.SUPPORTED
+        assert capabilities.strict_json_schema == CapabilityStatus.SUPPORTED
+
+
+def test_anthropic_unsupported_models_remain_unknown() -> None:
+    spec = _provider("anthropic")
+
+    for model in (
+        "claude-sonnet-4",
+        "claude-opus-4-1",
+        "claude-3-7-sonnet",
+        "some-unknown-model",
+    ):
+        capabilities = spec.planner_output_capabilities_for(model)
+
+        assert capabilities == PlannerOutputCapabilities()
 
 
 def test_gemini_and_gemma_capabilities_are_distinguished() -> None:

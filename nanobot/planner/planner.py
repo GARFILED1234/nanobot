@@ -1,35 +1,27 @@
 
 import json
-from .graph import TaskGraph
-from .models import Task,AcceptanceCriterion
+
+from nanobot.providers.capabilities import PlannerOutputRequest
 from nanobot.utils.llm_runtime import LLMRuntime
 from nanobot.utils.prompt_templates import render_template
-from nanobot.providers.capabilities import PlannerOutputRequest
-from .output_schema import PLANNER_OUTPUT_JSON_SCHEMA
 
-SUPPORTED_CRITERION_TYPES = {
-    "file_exists",
-    "directory_exists",
-    "file_contains",
-    "python_syntax",
-    "json_valid",
-}
+from .graph import TaskGraph
+from .models import AcceptanceCriterion, Task
+from .output_schema import (
+    CRITERION_PARAMETER_SCHEMAS,
+    PLANNER_OUTPUT_JSON_SCHEMA,
+    validate_criterion_parameters,
+)
 
-CRITERION_REQUIRED_PARAMETERS = {
-    "file_exists": {"path"},
-    "directory_exists": {"path"},
-    "file_contains": {"path", "text"},
-    "python_syntax": {"path"},
-    "json_valid": {"path"},
-}
 
 class Planner:
     def __init__(self,runtime:LLMRuntime):
         self.runtime=runtime
-    
+
     async def plan(self,paras):
         if not isinstance(paras,dict):
             raise ValueError("Planner输入错误：参数必须是字典")
+        paras = dict(paras)
         if "goal" not in paras:
             raise ValueError("Planner输入错误：缺少goal字段")
         goal=paras["goal"]
@@ -59,20 +51,19 @@ class Planner:
             planner_output_request=planner_output_request,
         )
         content = response.content
-        print(f"[Planner Debug] response.content type: {type(content)}")
-        print(f"[Planner Debug] response.content: {content!r}", flush=True)
         if not isinstance(content,str) or not (content := content.strip()):
             raise ValueError("Planner规划失败：LLM返回内容为空或不是字符串")
-        
+
         try:
             tasks = self._parse_response(content)
+            graph = self._build_task_graph(tasks)
         except ValueError as err:
             repair_messages = messages + [
                 {"role": "assistant", "content": content},
                 {
                     "role": "user",
                     "content": (
-                        "你刚才生成的 Planner JSON 未通过格式校验。\n"
+                        "你刚才生成的 Planner JSON 未通过校验。\n"
                         f"具体错误：{err}\n"
                         "请根据错误修复之前的 JSON。\n"
                         "要求：\n"
@@ -93,15 +84,20 @@ class Planner:
             )
             repaired_content = repair_response.content
             if not isinstance(repaired_content, str) or not (repaired_content := repaired_content.strip()):
-                raise ValueError(f"Planner自动修复失败：LLM返回内容为空或不是字符串，首次错误：{err}")
+                raise ValueError(
+                    f"Planner自动修复失败：LLM返回内容为空或不是字符串，首次错误：{err}"
+                )
             try:
-                tasks = self._parse_response(repaired_content)
+                repaired_tasks = self._parse_response(repaired_content)
+                graph = self._build_task_graph(repaired_tasks)
             except ValueError as repair_err:
                 raise ValueError(
-                    f"Planner自动修复失败：修复后的内容仍未通过校验。首次错误：{err}；修复错误：{repair_err}"
+                    f"Planner自动修复失败：修复后的内容仍未通过校验。"
+                    f"首次错误：{err}；修复错误：{repair_err}"
                 ) from repair_err
-        graph=self._build_task_graph(tasks)
+
         return graph
+
 
     def _build_system_prompt(self):
         return render_template("agent/planner.md")
@@ -154,7 +150,7 @@ class Planner:
             if not acceptance_criteria:
                 raise ValueError(f"Planner任务错误：{task_id}的验收标准不能为空")
             new_acceptance=[]
-            a_checked=set() 
+            a_checked=set()
             for criterion_index,a in enumerate(acceptance_criteria, start=1):
                 if not isinstance(a,dict):
                     raise ValueError(
@@ -196,7 +192,7 @@ class Planner:
                     raise ValueError(
                         f"Planner验收标准错误：{task_id}/{criterion_id}的type不能为空"
                     )
-                if criterion_type not in SUPPORTED_CRITERION_TYPES:
+                if criterion_type not in CRITERION_PARAMETER_SCHEMAS:
                     raise ValueError(
                         f"Planner验收标准错误：{task_id}/{criterion_id}不支持验收类型{criterion_type}"
                     )
@@ -220,20 +216,10 @@ class Planner:
                             f"Planner验收标准错误：{task_id}/{criterion_id}参数名称规范化后重复，参数名={p}"
                         )
                     new_parameters[p] = v
-                actual = set(new_parameters.keys())
-                required = CRITERION_REQUIRED_PARAMETERS.get(criterion_type)
-                if actual != required:
-                    missing = required - actual
-                    extra = actual - required
-                    details = []
-                    if missing:
-                        details.append(f"缺少参数：{', '.join(sorted(missing))}")
-                    if extra:
-                        details.append(f"不允许的参数：{', '.join(sorted(extra))}")
-                    raise ValueError(
-                        f"Planner验收标准错误：{task_id}/{criterion_id}的parameters不符合{criterion_type}要求；"
-                        + "；".join(details)
-                    )
+                validate_criterion_parameters(
+                criterion_type,
+                new_parameters,
+            )
                 a1=AcceptanceCriterion(criterion_id=criterion_id,type=criterion_type,description=description,parameters=new_parameters)
                 new_acceptance.append(a1)
             t["task_id"]=task_id

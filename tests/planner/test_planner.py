@@ -267,6 +267,22 @@ class TestPlanner(unittest.TestCase):
             messages[1]["content"],
         )
 
+    def test_plan_does_not_modify_original_input(self):
+        import asyncio
+
+        paras = {
+            "goal": "  开发博客系统  ",
+            "parameters": {"language": "Python"},
+        }
+        original_paras = paras.copy()
+
+        self.runtime.provider.chat_with_retry.return_value = self._response([
+            self._task(),
+        ])
+
+        asyncio.run(self.planner.plan(paras))
+
+        self.assertEqual(paras, original_paras)
 
 if __name__ == "__main__":
     unittest.main()

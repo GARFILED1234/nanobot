@@ -58,6 +58,27 @@ class TestPlannerAutoRepair(unittest.IsolatedAsyncioTestCase):
             ]
         })
 
+
+    def _invalid_dependency_response(self):
+        return json.dumps({
+            "tasks": [
+                {
+                    "task_id": "T1",
+                    "description": "创建应用文件",
+                    "dependencies": ["T2"],
+                    "acceptance_criteria": [
+                        {
+                            "criterion_id": "C1",
+                            "type": "file_exists",
+                            "description": "检查文件是否存在",
+                            "parameters": {"path": "app.py"}
+                        }
+                    ]
+                }
+            ]
+        })
+
+
     async def test_first_parse_success_without_repair(self):
         self.runtime.provider.chat_with_retry.return_value = SimpleNamespace(
             content=self._valid_response()
@@ -107,6 +128,46 @@ class TestPlannerAutoRepair(unittest.IsolatedAsyncioTestCase):
             await self.planner.plan({"goal": "创建应用"})
         self.assertEqual(self.runtime.provider.chat_with_retry.await_count, 2)
         self.planner._build_task_graph.assert_not_called()
+
+
+    async def test_graph_build_failure_repair_success(self):
+        self.runtime.provider.chat_with_retry.side_effect = [
+            SimpleNamespace(content=self._invalid_dependency_response()),
+            SimpleNamespace(content=self._valid_response())
+        ]
+        self.planner._build_task_graph.side_effect = [
+            ValueError("当前任务不存在"),
+            "test graph"
+        ]
+
+        result = await self.planner.plan({"goal": "创建应用"})
+
+        self.assertEqual(result, "test graph")
+        self.assertEqual(self.runtime.provider.chat_with_retry.await_count, 2)
+        self.assertEqual(self.planner._build_task_graph.call_count, 2)
+
+        repair_messages = (
+            self.runtime.provider.chat_with_retry.await_args_list[1]
+            .kwargs["messages"]
+        )
+        self.assertIn("当前任务不存在", repair_messages[-1]["content"])
+
+    async def test_graph_build_failure_repair_failure(self):
+        self.runtime.provider.chat_with_retry.side_effect = [
+            SimpleNamespace(content=self._invalid_dependency_response()),
+            SimpleNamespace(content=self._invalid_dependency_response())
+        ]
+        self.planner._build_task_graph.side_effect = [
+            ValueError("当前任务不存在"),
+            ValueError("当前任务仍然不存在")
+        ]
+
+        with self.assertRaisesRegex(ValueError, "Planner自动修复失败"):
+            await self.planner.plan({"goal": "创建应用"})
+
+        self.assertEqual(self.runtime.provider.chat_with_retry.await_count, 2)
+        self.assertEqual(self.planner._build_task_graph.call_count, 2)
+
 
     async def test_first_llm_request_exception_does_not_trigger_repair(self):
         self.runtime.provider.chat_with_retry.side_effect = RuntimeError("network error")

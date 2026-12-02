@@ -3,7 +3,7 @@ import asyncio
 from pathlib import Path
 from .validation import TaskResultValidator
 from .graph import TaskGraph
-from .models import Task,TaskStatus,ValidationStatus
+from .models import TaskStatus,ValidationStatus
 
 class DAGExecutor:
     def __init__(
@@ -48,14 +48,14 @@ class DAGExecutor:
             task.validation_status = ValidationStatus.NOT_CHECKED
             task.validation_result = None
             task.completed_at=datetime.now()
-            raise 
+            raise
         except Exception as err:
             task.status=TaskStatus.FAILED
             task.completed_at=datetime.now()
             task.error=str(err)
             task.validation_status = ValidationStatus.NOT_CHECKED
             task.validation_result = None
-            raise 
+            raise
         task.result = result
         task.error = None
         task.validation_status = ValidationStatus.NOT_CHECKED
@@ -115,17 +115,17 @@ class DAGExecutor:
                         async_task.result()
                     except asyncio.CancelledError:
                         pass
-                    except Exception as err:
+                    except Exception:
                         if task.retry_count < task.max_retries:
                             task.retry_count += 1
                             task.status = TaskStatus.PENDING
                             task.completed_at=None
                         else:
-                            task.status = TaskStatus.FAILED                
+                            task.status = TaskStatus.FAILED
                             task.completed_at = datetime.now()
-        
-                
-                    
+
+
+
     async def cancel_task(self, task):
         task_id=task.task_id
         async_task = self.running_tasks.get(task_id)

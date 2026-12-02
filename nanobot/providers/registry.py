@@ -1,4 +1,4 @@
-"""
+﻿"""
 Provider Registry — single source of truth for LLM provider metadata.
 
 Adding a new provider:
@@ -599,7 +599,17 @@ PROVIDERS: tuple[ProviderSpec, ...] = (
         display_name="Anthropic",
         backend="anthropic",
         supports_prompt_caching=True,
-        planner_output_capabilities=_ANTHROPIC_PLANNER_SCHEMA,
+        planner_output_model_rules=(
+            ("claude-opus-4-5", _ANTHROPIC_PLANNER_SCHEMA),
+            ("claude-opus-4-6", _ANTHROPIC_PLANNER_SCHEMA),
+            ("claude-opus-4-7", _ANTHROPIC_PLANNER_SCHEMA),
+            ("claude-opus-4-8", _ANTHROPIC_PLANNER_SCHEMA),
+            ("claude-opus-5", _ANTHROPIC_PLANNER_SCHEMA),
+            ("claude-sonnet-4-5", _ANTHROPIC_PLANNER_SCHEMA),
+            ("claude-sonnet-4-6", _ANTHROPIC_PLANNER_SCHEMA),
+            ("claude-sonnet-5", _ANTHROPIC_PLANNER_SCHEMA),
+            ("claude-haiku-4-5", _ANTHROPIC_PLANNER_SCHEMA),
+        ),
     ),
     # OpenAI: SDK default base URL (no override needed)
     ProviderSpec(
